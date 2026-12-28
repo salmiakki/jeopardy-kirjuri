@@ -5,10 +5,16 @@ Kirjuri по-фински: писарь, тот, кто ведёт записи 
 
 Работает с беспроводными кнопками, их прошивка: [wireless-jeopardy-esp32](https://github.com/alexander-krotov/wireless-jeopardy-esp32).
 
-Пока это макет: игра эмулируется, настоящая база и Google-таблица ещё не подключены.
+**[Открыть приложение](https://salmiakki.github.io/jeopardy-kirjuri/)** (Chrome или Edge на компьютере) или [попробовать с эмуляцией игры](https://salmiakki.github.io/jeopardy-kirjuri/?sim), без кнопок.
+
+Это прототип:
+
+- слушает базу по USB, на нынешней прошивке. То, для чего нужна новая, помечено 🔧;
+- хранит бои в браузере на этом компьютере;
+- пишет бой в выбранную Google-таблицу. Пока не настроено, см. `config.js`.
 
 Макет, его версии и проверки лежат в ветке [`mockups`](https://github.com/salmiakki/jeopardy-kirjuri/tree/mockups).
 
-[Проба базы](https://salmiakki.github.io/jeopardy-kirjuri/probe/): показывает всё, что база пишет по USB (Chrome или Edge на компьютере).
+[Проба базы](https://salmiakki.github.io/jeopardy-kirjuri/probe/): показывает всё, что база пишет по USB.
 
-Запуск на своём компьютере: `./run.sh`, затем http://localhost:8000/probe/. Проверки: `node --test tests/`.
+Запуск на своём компьютере: `./run.sh`, затем http://localhost:8000. Проверки: `tests/run.sh` (нужны Node и Chrome).

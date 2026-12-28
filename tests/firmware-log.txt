@@ -1,0 +1,45 @@
+=== Quiz base ===
+[game] reset
+[display] ready, PSRAM 8192 KB free
+WiFi AP "Jeopardy" up, IP 192.168.4.1
+[wifi] device joined: A8:BB:50:00:00:01
+[wifi] device A8:BB:50:00:00:01 got IP 192.168.4.2
+[consoles] master 0 registered at 02:51:5A:00:00:05
+[consoles] player 1 registered at 02:51:5A:00:00:01
+[consoles] player 2 registered at 02:51:5A:00:00:02
+[consoles] player 3 registered at 02:51:5A:00:00:03
+[consoles] player 4 registered at 02:51:5A:00:00:04
+[lamp] found WiZ lamp at 192.168.4.2: mac a8bb50000001, module SIM_SHRGB, firmware 1.0.0
+[lamp] reply: {"method":"getSystemConfig","env":"pro","result":{"mac":"a8bb50000001","moduleName":"SIM_SHRGB","fwVersion":"1.0.0"}}
+[lamp] colour test
+[lamp] colour test done
+[lamp] off
+[game] round 1 started (3000 ms)
+[speaker] 2500 Hz, 120 ms
+[game] player 2 pressed first (reaction 654 ms)
+[speaker] 2000 Hz, 80 ms
+[speaker] 2000 Hz, 80 ms
+[lamp] P2 colour
+[game] answer display over
+[game] reset
+[lamp] off
+[game] player 4 FALSE START
+[speaker] 2000 Hz, 80 ms
+[speaker] 2000 Hz, 80 ms
+[speaker] 2000 Hz, 80 ms
+[speaker] 2000 Hz, 80 ms
+[lamp] P4 colour
+[game] reset
+[lamp] off
+[game] round 2 started (3000 ms)
+[speaker] 2500 Hz, 120 ms
+[speaker] 1500 Hz, 100 ms
+[speaker] 1500 Hz, 100 ms
+[game] time out
+[speaker] 1000 Hz, 400 ms
+[game] time up display over
+[game] reset
+[game] round 3 started (3000 ms)
+[speaker] 2500 Hz, 120 ms
+[game] START ignored: timer already running
+[game] reset
