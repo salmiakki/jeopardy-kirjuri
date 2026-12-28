@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Проба базы</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; background: #06121c; color: #e8f0f6; margin: 0 auto; max-width: 1000px; padding: 20px; }
+  button { font: inherit; padding: 10px 16px; border-radius: 8px; border: 1px solid #3c5a70; background: #12283a; color: inherit; cursor: pointer; }
+  button.main { background: #6fc1ff; color: #06121c; font-weight: 600; } button:disabled { opacity: .45; cursor: default; }
+  #bar { display: flex; gap: 10px; flex-wrap: wrap; } #state { font-size: 20px; font-weight: 600; margin: 16px 0 4px; } #boot { color: #ffe07a; min-height: 1.4em; }
+  #log { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; background: #0d1f2d; border-radius: 8px; padding: 12px; height: 60vh; overflow: auto; }
+  #log div { display: grid; grid-template-columns: 110px 1fr 290px; gap: 10px; } #log time { color: #8ba3b5; } #log b { color: #6fc1ff; } #log span { overflow-wrap: anywhere; white-space: pre-wrap; }
+</style>
+<h1>Проба базы</h1>
+<div id="bar">
+  <button class="main" id="open">Подключить базу</button>
+  <button id="any">Показать все порты</button>
+  <button id="close" disabled>Отключить</button>
+  <button id="note">Добавить пометку</button>
+  <button id="save">Сохранить лог в файл</button>
+</div>
+<p id="state">Не подключена</p>
+<p id="boot"></p>
+<div id="log"></div>
+<script type="module" src="probe.js"></script>
+</html>
