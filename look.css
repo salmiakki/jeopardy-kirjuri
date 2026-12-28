@@ -8,7 +8,7 @@ body { font-family: "Golos Text", "Segoe UI", system-ui, sans-serif; }
 h1 { font-weight: 600; font-size: 24px; }
 
 /* Buttons */
-main .quiet, dialog .quiet, main .primary, dialog .primary, .tools button, .where button, .answers button, .doubt button, .lineup button, .people form button, .floor .idle button, .shift button, .stepper button, .set button, .swap button {
+main .quiet, dialog .quiet, main .primary, dialog .primary, .tools button, .where button, .answers button, .doubt button, .people form button, .floor .idle button, .shift button, .stepper button, .set button, .swap button {
   background: var(--btn); color: var(--text); border: 1px solid var(--edge); border-radius: var(--r);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .13), 0 2px 0 var(--edge), 0 3px 5px rgb(0 0 0 / .25); }
 .primary, .answers .chosen, .answers .prev.chosen, .answers .next.chosen { background: var(--main); color: #1e1f21; box-shadow: inset 0 1px 0 rgb(255 255 255 / .6), 0 2px 0 var(--edge), 0 3px 5px rgb(0 0 0 / .25); }
@@ -28,7 +28,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 21px; 
 body:has(.c:focus, button:focus-visible) .answers .chosen kbd { background: #17181a; color: #d4d2cb; border-color: #0c0d0e; }
 
 /* Information is flat */
-.top { border-bottom: 1px solid var(--line); padding-block: 8px; font-size: 15px; } .top nav button[aria-current] { background: var(--raised); } .links button::before { background: var(--muted); }
+.top { border-bottom: 1px solid var(--line); padding-block: 8px; font-size: 15px; } .links button::before { background: var(--muted); }
 .floor { border-radius: 9px; min-height: 104px; background: #26282b; } .floor.running { background: #303236; box-shadow: inset 0 0 0 2px var(--muted); }
 .floor.p { background: color-mix(in oklab, var(--pc) 24%, #1e1f21); color: var(--text); }
 .what .who { font-size: 40px; font-weight: 600; } .floor.p .who { color: color-mix(in oklab, var(--pc) 72%, #fff); } .floor:not(.p):not(.running) .who { font-weight: 500; color: var(--muted); }
@@ -200,7 +200,7 @@ summary.line:hover, details[open] > .line { background: #292b2e; } .at { width: 
 .lag .todo { font-style: normal; font-weight: 400; font-size: 14px; color: var(--muted); }
 .brand { font-weight: 700; } .links button { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick input { font-weight: 600; } .go label { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .go input { width: 80px; }
-.lineup td.hint { color: var(--muted); } .lineup td:last-child { white-space: nowrap; } .foot { margin-top: 24px; }
+.foot { margin-top: 24px; }
 dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-wrap: wrap; gap: 8px; } #dlg-write { width: min(860px, 94vw); }
 #dlg-write table { font-size: 15px; } #dlg-write th, #dlg-write td { padding: 5px 7px; text-align: center; border-top: 1px solid var(--line); } #dlg-write :is(th, td):first-child { text-align: left; }
 #dlg-write td.diff { background: #5a3a22; } #dlg-write s { color: #e8c9a8; }
@@ -213,3 +213,4 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 /* Tips from the top bar go over the page, and the emulator settings go over the top bar */
 .top { position: relative; z-index: 20; } .emu { z-index: 30; }
 .links button[data-tip] { overflow: visible; }
+.brand { white-space: nowrap; } .proto { margin-left: 8px; padding: 2px 9px; border: 1px dashed #a89a6a; border-radius: 6px; color: #e3d391; font-size: 14px; font-weight: 500; }

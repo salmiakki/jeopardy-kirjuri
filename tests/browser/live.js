@@ -47,10 +47,10 @@ addEventListener('load', async () => {
   try {
     await wait(100);
     // the first fight
-    ok(text('h1') === 'Новый бой', 'form first');
+    ok(text('h1') === '1 бой' && F().seats.every(Boolean) && document.querySelector('.c') && document.querySelector('.answers'), 'opens on a ready fight'); click('[data-act=edit]'); ok(!document.querySelector('[data-act=another]'), 'nothing to end yet');
     const form = () => document.querySelector('#lineup'), fill = (names, n) => { names.forEach((x, i) => { form()[`p${i}`].value = x; }); if (n) form().n.value = n; form().requestSubmit(); };
-    fill(['Снифф', 'снифф ', '', '']); ok(!T.fights.length && text('#toast').includes('дважды'), 'same name twice');
-    fill(['', '', '', '']); ok(!T.fights.length, 'nobody');
+    fill(['Снифф', 'снифф ', '', '']); ok(view === 'setup' && text('#toast').includes('дважды'), 'same name twice');
+    fill(['', '', '', '']); ok(view === 'setup' && F().seats[0] === 'Снусмумрик', 'nobody');
     fill(['Снусмумрик', ' Малышка  Мю', 'Муми-тролль', 'Снифф']); ok(F()?.seats[1] === 'Малышка Мю' && view === 'fight', 'fight starts');
     // what the firmware of today cannot do is visible and marked
     ok(text('.answers .start').includes('🔧') && document.querySelector('.answers .start').dataset.tip.includes('прошивка'), 'START marked');
@@ -83,6 +83,7 @@ addEventListener('load', async () => {
     // typing survives events
     click('[data-act=edit]'); form().p3.value = 'Хемуль'; await say('[game] reset', '[game] player 2 FALSE START'); ok(form().p3.value === 'Хемуль', 'typing survives'); form().p2.value = ''; form().requestSubmit(); ok(F().seats[2] === 'Муми-тролль', 'who has pressed cannot be removed'); form().p2.value = 'Муми-тролль'; form().requestSubmit(); ok(F().seats[3] === 'Хемуль' && view === 'fight', 'renamed');
     key('KeyR');
+    click('[data-act=edit]'); form().p0.value = 'Сниф'; click('[data-act=cancel]'); ok(view === 'fight' && F().seats[0] === 'Снусмумрик', 'cancel changes nothing');
     // the spreadsheet
     ACTIONS.finish(), render(); ok(text('.floor').includes('не записан'), 'finished'); click('[data-act=sheet-write]'); await wait(); ok(!writes, 'no table yet');
     click('#sheet-btn'); await until(() => T.sheet); ok(T.sheet?.tab === 'Турнир' && scope.endsWith('/auth/drive.file'), `picked ${scope}`); document.querySelector('#dlg-link').close();
@@ -98,6 +99,9 @@ addEventListener('load', async () => {
     // the next fight
     click('[data-act=view][data-v=setup]'); ok(form().n.value === '2' && form().p0.value === 'Снусмумрик', 'next number'); form().requestSubmit(); ok(T.fights.length === 2 && F().n === 2 && score() === '0,0,0,0', 'second fight');
     await say('[game] reset', '[game] player 1 FALSE START'); key('Equal'); ok(score() === '10,0,0,0' && T.fights[0].sent, 'separate');
+    // a new fight before the end of this one: the old one is kept
+    click('[data-act=edit]'); click('[data-act=another]'); ok(text('h1') === 'Новый бой' && F().status === 'done' && form().n.value === '3', 'ended early'); click('[data-act=cancel]'); ok(view === 'fight' && score() === '10,0,0,0', 'back to it');
+    click('[data-act=view][data-v=setup]'); form().requestSubmit(); ok(T.fights.length === 3 && F().n === 3, 'third fight');
     document.title = 'done';
   } catch (e) { errs.push(e.stack); }
   document.body.insertAdjacentHTML('beforeend', `<pre>RESULT live ${errs.length ? errs.slice(0, 12).join(' ;; ') : 'ok'} | </pre>`);

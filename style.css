@@ -26,9 +26,6 @@ kbd { font: inherit; font-size: 13px; border: 1px solid currentColor; border-rad
 
 .top { display: flex; align-items: center; gap: 20px; padding: 10px 24px; background: var(--panel); flex-wrap: wrap; }
 .tournament { background: none; padding: 6px 0; font-weight: 600; }
-.top nav { display: flex; gap: 4px; }
-.top nav button { background: none; color: var(--muted); }
-.top nav button[aria-current] { background: var(--raised); color: var(--text); }
 .links { margin-left: auto; display: flex; gap: 8px; }
 .links button { background: none; font-size: 14px; padding: 6px 10px; }
 .links button::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 8px; }
@@ -180,9 +177,6 @@ table { border-collapse: collapse; width: 100%; }
 .swap button[aria-pressed=true] { background: var(--text); color: var(--bg); font-weight: 600; }
 .link { background: none; padding: 0; text-decoration: underline; color: var(--text); }
 .go { display: flex; align-items: center; gap: 14px; margin-top: 16px; } .go .warn { margin: 0; }
-.history { margin-top: 28px; }
-.lineup td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--line); }
-.lineup td b { margin-left: 8px; color: var(--muted); } .lineup td:last-child { text-align: right; padding-right: 0; }
 .warn { color: var(--wait); margin-top: 12px; }
 
 /* ---- Results ---- */

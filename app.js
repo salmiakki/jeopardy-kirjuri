@@ -26,7 +26,9 @@ const usedThemes = (f) => Math.max(1, Math.ceil(f.q / 5), ...f.answers.map((a) =
 const [LITTLE_MY, MOOMINMAMMA, SNUFKIN, MOOMINPAPPA, MOOMIN, TOO_TICKY, SNORKMAIDEN, SNIFF] = ['Малышка Мю', 'Муми-мама', 'Снусмумрик',
   'Муми-папа', 'Муми-тролль', 'Туу-тикки', 'Фрёкен Снорк', 'Снифф'];
 // sheet: { id, name, tab, tabs } of the chosen Google spreadsheet
-let T = { fights: SIM ? [fight(SNUFKIN, LITTLE_MY, MOOMIN, SNORKMAIDEN)] : [], sheet: null };
+// There is always a fight: the page opens ready to play, with names to replace.
+const firstFight = () => fight(SNUFKIN, LITTLE_MY, MOOMIN, SNORKMAIDEN);
+let T = { fights: [firstFight()], sheet: null };
 
 // ---- Kept on this computer after every change ----
 const STORE = 'kirjuri', KEPT = ['n', 'seats', 'themes', 'status', 'log', 'marks', 'moved', 'at', 'final', 'sent'];
@@ -44,7 +46,7 @@ function restore() {
   try {
     const d = JSON.parse(text), fights = d.fights.map((x) => ({ ...fight(...x.seats), ...x }));
     fights.forEach(replay);
-    T = { fights, sheet: d.sheet };
+    T = { fights: fights.length ? fights : [firstFight()], sheet: d.sheet };
     current = d.current;
     nextId = d.nextId;
   } catch (e) {
@@ -292,14 +294,14 @@ let choice = 0;
 // Up from the big buttons: the arrows change the question until Down, Enter or Escape.
 let onQuestion = false, lastTarget;
 const topRow = () => $('#fhead button:not(:disabled)');
-const toTabs = () => $('#nav [aria-current]').focus();
-// The tabs: left and right choose, Enter opens, Down goes back to the page.
-function tabsKey(code) {
+const toTop = () => $('.top button').focus();
+// The top bar: left and right choose, Enter opens, Down goes back to the page.
+function topKey(code) {
   const at = document.activeElement?.closest('.top button');
   if (!at) {
     // From the fight in play the way up leads through the question and the row above it.
     if (code !== 'ArrowUp' || view === 'fight' && F() && F().status !== 'done' || scrollY > 0 || document.activeElement?.closest('main')) return false;
-    toTabs();
+    toTop();
     return true;
   }
   const all = [...document.querySelectorAll('.top button')], by = { ArrowLeft: -1, ArrowRight: 1 }[code];
@@ -317,7 +319,7 @@ function questionKey(code) {
     const all = [...document.querySelectorAll('#fhead button:not(:disabled)')], by = { ArrowLeft: -1, ArrowRight: 1 }[code];
     if (by) all[all.indexOf(top) + by]?.focus();
     else if (code === 'ArrowDown' || code === 'Escape') { top.blur(); onQuestion = code === 'ArrowDown' && Boolean($('.where')); }
-    else if (code === 'ArrowUp') toTabs();
+    else if (code === 'ArrowUp') toTop();
     return Boolean(by) || /^(ArrowUp|ArrowDown|Escape)$/.test(code);
   }
   if (!onQuestion) {
@@ -328,7 +330,7 @@ function questionKey(code) {
   if (code === 'ArrowLeft' || code === 'ArrowRight') { ACTIONS.step({ by: code === 'ArrowRight' ? 1 : -1 }); return true; }
   if (code === 'ArrowUp') {
     onQuestion = false;
-    topRow() ? topRow().focus() : toTabs();
+    topRow() ? topRow().focus() : toTop();
     return true;
   }
   onQuestion = false;
@@ -509,14 +511,9 @@ const ACTIONS = {
     replay(f);
   },
   edit: () => { editing = true; view = 'setup'; },
-  remove: (d) => {
-    const f = T.fights[+d.i];
-    if (!confirm(`Удалить ${f.n} бой с этого компьютера? Вернуть его будет нельзя.`)) return;
-    T.fights.splice(+d.i, 1);
-    current = Math.max(0, Math.min(current - (+d.i < current), T.fights.length - 1));
-    undo = [];
-    picked = null;
-  },
+  cancel: () => { editing = false; view = 'fight'; },
+  // Ends the fight early and opens the form of the next one.
+  another: () => { ACTIONS.finish(); editing = false; },
   // Filled in by base.js and sheet.js
   'base-connect': () => app.link?.connect(),
   'base-close': () => app.link?.close(),
@@ -536,8 +533,6 @@ function stats(answers) {
 const seatStats = (f, seat) => stats(f.answers.filter((a) => a.seat === seat));
 // ---- Rendering ----
 function renderTop() {
-  part('#nav', [['setup', 'Все бои'], ['fight', 'Бой']]
-    .map(([v, t]) => `<button data-act="view" data-v="${v}" ${v === view ? 'aria-current="page"' : ''}>${t}</button>`).join(''));
   const link = app.link?.state || ['--muted', 'База'], sheet = app.sheet?.state() || ['--muted', 'Таблица'], ready = app.sheet?.ready;
   part('#links', `${SIM ? '' : `<button data-act="open-link" style="--c:var(${link[0]})">${esc(link[1])}</button>`}
     <button data-act="open-link" style="--c:var(${sheet[0]})" ${ready ? '' : `data-tip="${TIPS.sheet}"`}>${ready ? esc(sheet[1]) : '<s>Таблица</s>'}</button>`);
@@ -834,10 +829,6 @@ const TIPS = {
 };
 function renderFight() {
   const f = F();
-  if (!f) {
-    setMain('<div class="head"><h1>Боёв ещё не было</h1></div><p><button class="primary" data-act="view" data-v="setup">Начать бой</button></p>');
-    return;
-  }
   if (!$('#floor')) setMain(`<div class="head" id="fhead"></div>
     <div id="floor"></div><div class="seats" id="seats"></div><div id="board"></div><div id="stats"></div><section class="log" id="log"></section>`);
   const now = target(f), id = now ? `${now.id} ${now.again}` : `${mode(f)} ${f.q}`;
@@ -862,21 +853,19 @@ function renderFight() {
 }
 function showClock() { if (!SIM && app.base.state !== 'running') return; const c = $('#clock'); if (c) c.textContent = Math.ceil(app.base.left / 1000); }
 
-// ---- The list of fights and the form of a new one ----
+// ---- The form: a new fight, or the names and number of this one ----
 const sameName = (a, b) => a.trim().toLowerCase().replaceAll('ё', 'е') === b.trim().toLowerCase().replaceAll('ё', 'е');
 function setupHtml() {
-  const f = editing ? F() : null, last = T.fights.at(-1), seats = f?.seats || last?.seats || ['', '', '', ''];
+  const f = editing ? F() : null, last = T.fights.at(-1), seats = (f || last).seats;
   const names = [...new Set(T.fights.flatMap((x) => x.seats).filter(Boolean))].sort();
-  const going = f ? null : T.fights.find((x) => x.status !== 'done');
   const picks = seats.map((p, i) => `<label class="pick" ${seatStyle(i)}>P${i + 1}<input name="p${i}" value="${esc(p)}" list="names" autocomplete="off" placeholder="Никого"></label>`).join('');
-  const list = T.fights.map((x, i) => `<tr><td>${x.n} бой</td>${x.seats.map((p, k) => `<td>${p ? `${esc(p)}<b>${num(seatStats(x, k).total)}</b>` : '–'}</td>`).join('')}<td class="hint">${sentText(x)}</td>
-    <td><button data-act="open" data-i="${i}" class="${x.status === 'done' ? '' : 'primary'}">${x.status === 'done' ? 'Открыть' : 'Продолжить'}</button> <button class="quiet" data-act="remove" data-i="${i}">Удалить</button></td></tr>`).reverse().join('');
   return `<form class="next" id="lineup"><div class="head"><h1>${f ? `${f.n} бой: имена и номер` : 'Новый бой'}</h1></div>
       <div class="picks">${picks}</div><datalist id="names">${names.map((n) => `<option>${esc(n)}</option>`).join('')}</datalist>
-      <div class="go"><label>Номер боя <input name="n" type="number" min="1" max="99" required value="${f?.n ?? (last ? last.n + 1 : 1)}"></label>
-        ${f ? '' : `<label>Тем <input name="themes" type="number" min="1" max="${MAX_THEMES}" required value="${last?.themes ?? USUAL_THEMES}"></label>`}
-        <button class="primary" ${going ? 'disabled' : ''}>${f ? 'Сохранить' : 'Начать бой'}</button>${going ? `<span class="warn">Сначала завершите ${going.n} бой</span>` : ''}</div></form>
-    ${list ? `<section class="history"><h2>На этом компьютере</h2><div class="scroll"><table class="lineup"><tbody>${list}</tbody></table></div></section>` : ''}
+      <div class="go"><label>Номер боя <input name="n" type="number" min="1" max="99" required value="${f?.n ?? last.n + 1}"></label>
+        ${f ? '' : `<label>Тем <input name="themes" type="number" min="1" max="${MAX_THEMES}" required value="${last.themes}"></label>`}
+        <button class="primary">${f ? 'Сохранить' : 'Начать бой'}</button>
+        <button type="button" class="quiet" data-act="cancel">${f ? 'Отмена' : 'Назад к бою'}</button>
+        ${f?.answers.length ? '<button type="button" class="quiet" data-act="another">Закончить этот бой и начать новый</button>' : ''}</div></form>
     ${SIM ? '' : '<p class="hint foot"><a href="?sim">Попробовать с эмуляцией</a>, без базы. Бои в эмуляции не сохраняются.</p>'}`;
 }
 document.addEventListener('submit', (e) => {
@@ -887,7 +876,7 @@ document.addEventListener('submit', (e) => {
   if (!named.length) return toast('Нужен хотя бы один игрок');
   const twin = named.find((p, i) => named.some((x, k) => k < i && sameName(x, p)));
   if (twin) return toast(`Игрок указан дважды: ${twin}`);
-  if (T.fights.some((x) => x !== f && x.n === n)) return toast(`${n} бой уже есть`);
+  if (app.sheet?.ready && T.fights.some((x) => x !== f && x.n === n)) return toast(`${n} бой уже есть`);
   if (f) {
     const lost = f.seats.find((p, i) => p && !seats[i] && f.log.some((x) => x.seat === i));
     if (lost) return toast(`У игрока уже есть нажатия: ${lost}`);
@@ -967,7 +956,7 @@ document.addEventListener('keydown', (e) => {
     ACTIONS.undo();
     return render();
   }
-  if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && tabsKey(code)) {
+  if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && topKey(code)) {
     e.preventDefault();
     return render();
   }
@@ -1018,7 +1007,6 @@ setInterval(() => {
 }, 40);
 $('#emulator').hidden = !SIM;
 restore();
-if (!T.fights.length) view = 'setup';
 // Two tabs would overwrite each other's fights.
 if (!SIM && navigator.locks) {
   navigator.locks.request('kirjuri', { ifAvailable: true }, (lock) => {
