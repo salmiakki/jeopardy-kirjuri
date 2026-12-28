@@ -53,15 +53,15 @@ addEventListener('load', async () => {
     fill(['', '', '', '']); ok(!T.fights.length, 'nobody');
     fill(['Снусмумрик', ' Малышка  Мю', 'Муми-тролль', 'Снифф']); ok(F()?.seats[1] === 'Малышка Мю' && view === 'fight', 'fight starts');
     // what the firmware of today cannot do is visible and marked
-    ok(text('.answers .start').includes('🔧') && text('.answers .start').includes('прошивка'), 'START marked');
+    ok(text('.answers .start').includes('🔧') && document.querySelector('.answers .start').dataset.tip.includes('прошивка'), 'START marked');
     press('.answers .start'); ok(text('#toast').includes('с пульта') && !F().log.length, 'START explains'); key('KeyS'); key('Enter'); ok(!F().log.length, 'keys too');
     // the base
     ok(text('#links').includes('База не подключена'), 'not connected'); click('#base-btn'); await wait(); ok(text('#links').includes('База подключена'), 'connected');
     await say('=== Quiz base ===', '[game] reset', '[game] round 1 started (8000 ms)');
-    ok(app.base.state === 'running' && text('#clock') === '8', `clock ${text('#clock')}`); ok(text('.answers .reset').includes('🔧'), 'reset of the timer marked');
+    ok(app.base.state === 'running' && text('#clock') === '8', `clock ${text('#clock')}`); ok(text('.answers .stop').includes('🔧'), 'reset of the timer marked');
     key('KeyR'); ok(app.base.state === 'running' && text('#toast').includes('с пульта'), 'no pretend reset');
     await say('[game] player 2 pressed first (reaction 700 ms)', '[lamp] P2 colour');
-    ok(target()?.seat === 1 && text('.who') === 'Малышка Мю' && text('.note').includes('0,70'), 'press'); ok(document.querySelectorAll('.lag .todo').length === 3, 'lag marked on the others');
+    ok(target()?.seat === 1 && text('.who') === 'P2Малышка Мю' && text('.note').includes('0,70'), 'press'); ok(document.querySelectorAll('.lag .todo').length === 3, 'lag marked on the others');
     ok(!text('.answers .reset').includes('🔧'), 'reset of a press works');
     await say('[game] answer display over', '[game] reset'); ok(target()?.seat === 1, 'the player is not lost after 5 s');
     key('Equal'); ok(score() === '0,10,0,0' && VALUES[F().q % 5] === 20, 'right');
@@ -84,7 +84,7 @@ addEventListener('load', async () => {
     click('[data-act=edit]'); form().p3.value = 'Хемуль'; await say('[game] reset', '[game] player 2 FALSE START'); ok(form().p3.value === 'Хемуль', 'typing survives'); form().p2.value = ''; form().requestSubmit(); ok(F().seats[2] === 'Муми-тролль', 'who has pressed cannot be removed'); form().p2.value = 'Муми-тролль'; form().requestSubmit(); ok(F().seats[3] === 'Хемуль' && view === 'fight', 'renamed');
     key('KeyR');
     // the spreadsheet
-    click('[data-act=finish]'); ok(text('.floor').includes('не записан'), 'finished'); click('[data-act=sheet-write]'); await wait(); ok(!writes, 'no table yet');
+    ACTIONS.finish(), render(); ok(text('.floor').includes('не записан'), 'finished'); click('[data-act=sheet-write]'); await wait(); ok(!writes, 'no table yet');
     click('#sheet-btn'); await until(() => T.sheet); ok(T.sheet?.tab === 'Турнир' && scope.endsWith('/auth/drive.file'), `picked ${scope}`); document.querySelector('#dlg-link').close();
     click('[data-act=sheet-write]'); await until(() => document.querySelector('#dlg-write').open); ok(document.querySelector('#dlg-write').open && text('#write-body').includes('Хемуль'), 'unknown names are shown'); ok(!writes, 'asks first');
     document.querySelector('#dlg-write').close('cancel'); await until(() => !text('#links').includes('Таблица…')); ok(!writes && !F().sent, 'cancel');
@@ -92,7 +92,7 @@ addEventListener('load', async () => {
     ok(writes === 1 && cells[5][0] === 'Снусмумрик' && cells[8][0] === 'Хемуль' && text('.floor').includes('записан в таблицу в'), 'written');
     ok(VALUES.reduce((x, v, k) => x + v * ((+cells[5][7 + k] || 0) - (+cells[5][12 + k] || 0)), 0) === seatStats(F(), 0).total, 'same score in the sheet');
     click('[data-act=sheet-write]'); await until(() => !text('#links').includes('Таблица…')); ok(writes === 1 && !document.querySelector('#dlg-write').open, 'again: nothing to change'); ok(signIns === 1, 'one sign-in');
-    click('[data-act=reopen]'); setResult(20, 3, 'ok'); render(); click('[data-act=finish]'); ok(text('.floor').includes('изменён после записи'), 'changed since');
+    click('[data-act=reopen]'); setResult(20, 3, 'ok'); render(); ACTIONS.finish(), render(); ok(text('.floor').includes('изменён после записи'), 'changed since');
     down = true; click('[data-act=sheet-write]'); await until(() => !text('#links').includes('Таблица…')); ok(text('#toast').includes('Нет связи') && F().log.length, 'offline'); down = false;
     click('[data-act=sheet-write]'); await until(() => document.querySelector('#dlg-write').open); ok(document.querySelector('#dlg-write').open && text('#write-body').includes('будут заменены'), 'difference is shown'); document.querySelector('#dlg-write').close('ok'); await until(() => !text('#links').includes('Таблица…')); ok(writes === 2, 'replaced');
     // the next fight

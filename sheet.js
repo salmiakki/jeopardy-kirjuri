@@ -84,8 +84,10 @@ async function guarded(work) {
 }
 
 app.sheet = {
+  ready,
   state: () => (!ready ? ['--muted', '🔧 Таблица не настроена'] : busy ? ['--wait', 'Таблица…'] : T.sheet ? ['--ok', `${T.sheet.name}: ${T.sheet.tab}`] : ['--no', 'Таблица не выбрана']),
   render() {
+    $('#sheet-part').hidden = !ready;
     $('#sheet-note').textContent = !ready ? '🔧 Ещё не настроено: нужен проект в Google Cloud. Бои пока хранятся только на этом компьютере.'
       : T.sheet ? `Выбрана «${T.sheet.name}». Другие ваши файлы приложению не видны.` : 'Приложение увидит только ту таблицу, которую вы выберете.';
     $('#sheet-btn').disabled = !ready || busy;

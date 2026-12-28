@@ -5,7 +5,7 @@
 const SIM = new URLSearchParams(location.search).has('sim');
 
 const VALUES = [10, 20, 30, 40, 50], USUAL_THEMES = 6, MAX_THEMES = 20, TIMER_MS = 10000;
-const SEAT = [['--p1', '#fff'], ['--p2', '#07131f'], ['--p3', '#1a1600'], ['--p4', '#fff']];
+const SEAT = [['--p1', '#fff'], ['--p2', '#fff'], ['--p3', '#000'], ['--p4', '#fff']];
 const RESULT = { ok: 'верно', no: 'неверно', maybe: 'пока минус', void: 'левое нажатие', '': 'ещё не отмечено' };
 
 const $ = (s) => document.querySelector(s);
@@ -285,17 +285,69 @@ function mark(result) {
 }
 
 // The big buttons. Left and right arrows only move the choice, Enter presses the chosen one.
-const CHOICES = { answer: ['ok', 'no', 'reset', 'maybe'], again: ['next', 'reset'], timer: ['reset'], idle: ['prev', 'start', 'next'] };
+const CHOICES = { answer: ['ok', 'no', 'reset', 'maybe'], again: ['next', 'reset'], timer: ['stop'], idle: ['prev', 'next', 'start'] };
+// The row: START, which is the reset while the timer runs, then the four answers, always the same. The digits 1-4 always mean the answers.
+const PLACES = ['ok', 'no', 'reset', 'maybe'];
 let choice = 0;
+// Up from the big buttons: the arrows change the question until Down, Enter or Escape.
+let onQuestion = false, lastTarget;
+const topRow = () => $('#fhead button:not(:disabled)');
+const toTabs = () => $('#nav [aria-current]').focus();
+// The tabs: left and right choose, Enter opens, Down goes back to the page.
+function tabsKey(code) {
+  const at = document.activeElement?.closest('.top button');
+  if (!at) {
+    // From the fight in play the way up leads through the question and the row above it.
+    if (code !== 'ArrowUp' || view === 'fight' && F() && F().status !== 'done' || scrollY > 0 || document.activeElement?.closest('main')) return false;
+    toTabs();
+    return true;
+  }
+  const all = [...document.querySelectorAll('.top button')], by = { ArrowLeft: -1, ArrowRight: 1 }[code];
+  if (by) all[all.indexOf(at) + by]?.focus();
+  else if (code === 'ArrowDown' || code === 'Escape') {
+    at.blur();
+    if (code === 'ArrowDown' && view === 'fight') topRow() ? topRow().focus() : onQuestion = Boolean($('.where'));
+    else if (code === 'ArrowDown') $('main button:not(:disabled)')?.focus();
+  }
+  return Boolean(by) || /^(ArrowUp|ArrowDown|Escape)$/.test(code);
+}
+function questionKey(code) {
+  const top = document.activeElement?.closest('#fhead button');
+  if (top) {
+    const all = [...document.querySelectorAll('#fhead button:not(:disabled)')], by = { ArrowLeft: -1, ArrowRight: 1 }[code];
+    if (by) all[all.indexOf(top) + by]?.focus();
+    else if (code === 'ArrowDown' || code === 'Escape') { top.blur(); onQuestion = code === 'ArrowDown' && Boolean($('.where')); }
+    else if (code === 'ArrowUp') toTabs();
+    return Boolean(by) || /^(ArrowUp|ArrowDown|Escape)$/.test(code);
+  }
+  if (!onQuestion) {
+    if (code !== 'ArrowUp' || document.activeElement?.matches('.c') || !$('.where')) return false;
+    document.activeElement?.blur();
+    return onQuestion = true;
+  }
+  if (code === 'ArrowLeft' || code === 'ArrowRight') { ACTIONS.step({ by: code === 'ArrowRight' ? 1 : -1 }); return true; }
+  if (code === 'ArrowUp') {
+    onQuestion = false;
+    topRow() ? topRow().focus() : toTabs();
+    return true;
+  }
+  onQuestion = false;
+  return /^(ArrowDown|Enter|NumpadEnter|Space|Escape)$/.test(code);  // any other key does its usual work
+}
 // A second press of the same player on a question ("again") is a stray or already the next question.
 const mode = (f = F()) => (target(f) ? (target(f).again ? 'again' : 'answer') : app.base.state === 'running' ? 'timer' : 'idle');
 function allowed(name, f = F()) {
-  return name === 'prev' ? f.q > 0 : name === 'next' ? f.q < size(f) : true;
+  const m = mode(f);
+  if (name === 'prev') return f.q > 0;
+  if (name === 'next') return f.q < size(f);
+  return name === 'start' ? m === 'idle' : name === 'stop' ? m === 'timer' : name === 'reset' ? Boolean(target(f)) : m === 'answer';
 }
-const usual = (f) => ({ answer: 0, again: 1, timer: 0, idle: 1 }[mode(f)]);
+const usual = (f) => ({ answer: 0, again: 1, timer: 0, idle: 2 }[mode(f)]);
 function moveChoice(step) {
-  const name = CHOICES[mode()][choice + step];
-  if (name && allowed(name)) choice += step;
+  const names = CHOICES[mode()];
+  let i = choice + step;
+  while (names[i] && !allowed(names[i])) i += step;  // over a button that is off now
+  if (names[i]) choice = i;
 }
 function confirmChoice() {
   const f = F(), name = CHOICES[mode(f)][choice];
@@ -309,9 +361,9 @@ function confirmChoice() {
 
 // Digits press the big buttons by their place, from left to right.
 function pressButton(i) {
-  const name = CHOICES[mode()][i];
+  const name = PLACES[i];
   if (!name || !allowed(name) || document.activeElement?.matches('.c')) return;
-  choice = i;
+  choice = CHOICES[mode()].indexOf(name);
   confirmChoice();
 }
 
@@ -341,7 +393,7 @@ class LiveBase {
   }
 }
 const NEEDS = 'нужна новая прошивка базы';
-const locked = (name, a) => !app.base.can.commands && (name === 'start' || (name === 'reset' && !a));
+const locked = (name) => !app.base.can.commands && (name === 'start' || name === 'stop');
 
 app.base = new (SIM ? Base : LiveBase)((e) => {
   const f = F();
@@ -379,6 +431,8 @@ const ACTIONS = {
     if (app.base.state === 'answering' && !target()) app.base.reset();  // the number is still shown, but it is dealt with
     app.base.start();
   },
+  // Takes the place of START, so the second click of a double click must not stop the timer.
+  stop: () => { if (!guarded()) ACTIONS.reset(); },
   reset: () => {
     const f = F(), a = target(f);
     if (a && f.status !== 'done') {
@@ -386,7 +440,7 @@ const ACTIONS = {
       const earlier = before(f, a);
       addMove({ type: 'drop', id: a.id });
       picked = earlier?.id ?? null;  // back to the one who was interrupted
-    } else if (locked('reset') && app.base.state === 'running') return toast(`Сброс отсчёта пока только с пульта: ${NEEDS}`);
+    } else if (locked('stop') && app.base.state === 'running') return toast(`Сброс отсчёта пока только с пульта: ${NEEDS}`);
     app.base.reset();
   },
   buzz: (d) => { app.base.press(+d.seat); },
@@ -428,7 +482,7 @@ const ACTIONS = {
     if (room.tasks.length) { room.playing = !room.playing; return; }
     ACTIONS['sim-new']();
   },
-  'sim-new': () => {
+  'sim-new': () => { logOpen.clear();
     picked = null;
     const f = F();
     T.fights[current] = { ...fight(...f.seats), themes: f.themes, n: f.n };
@@ -482,11 +536,11 @@ function stats(answers) {
 const seatStats = (f, seat) => stats(f.answers.filter((a) => a.seat === seat));
 // ---- Rendering ----
 function renderTop() {
-  $('#nav').innerHTML = [['setup', 'Бои'], ['fight', 'Бой']]
-    .map(([v, t]) => `<button data-act="view" data-v="${v}" ${v === view ? 'aria-current="page"' : ''}>${t}</button>`).join('');
-  const link = app.link?.state || ['--muted', 'База'], sheet = app.sheet?.state() || ['--muted', 'Таблица'];
-  $('#links').innerHTML = [SIM ? ['--wait', 'Эмуляция, не настоящая игра'] : link, sheet]
-    .map(([c, t]) => `<button data-act="open-link" style="--c:var(${c})">${esc(t)}</button>`).join('');
+  part('#nav', [['setup', 'Все бои'], ['fight', 'Бой']]
+    .map(([v, t]) => `<button data-act="view" data-v="${v}" ${v === view ? 'aria-current="page"' : ''}>${t}</button>`).join(''));
+  const link = app.link?.state || ['--muted', 'База'], sheet = app.sheet?.state() || ['--muted', 'Таблица'], ready = app.sheet?.ready;
+  part('#links', `${SIM ? '' : `<button data-act="open-link" style="--c:var(${link[0]})">${esc(link[1])}</button>`}
+    <button data-act="open-link" style="--c:var(${sheet[0]})" ${ready ? '' : `data-tip="${TIPS.sheet}"`}>${ready ? esc(sheet[1]) : '<s>Таблица</s>'}</button>`);
   const on = app.link?.connected;
   $('#base-btn').textContent = on ? 'Отключить' : 'Подключить базу';
   $('#base-btn').dataset.act = on ? 'base-close' : 'base-connect';
@@ -494,64 +548,84 @@ function renderTop() {
 }
 // Where the fight stands with the spreadsheet.
 const blockKey = (f) => JSON.stringify([f.n, f.seats, f.seats.map((_, i) => { const x = seatStats(f, i); return [x.right, x.wrong]; })]);
-const sentText = (f) => (!f.sent ? 'в таблицу не записан' : f.sent.key === blockKey(f) ? `записан в таблицу в ${f.sent.time}` : 'изменён после записи в таблицу');
+const sentText = (f) => (!app.sheet?.ready ? '' : !f.sent ? 'в таблицу не записан' : f.sent.key === blockKey(f) ? `записан в таблицу в ${f.sent.time}` : 'изменён после записи в таблицу');
 
 const secs = (ms) => `${(ms / 1000).toFixed(2).replace('.', ',')} с`;
 // Close finishes in milliseconds; from a second on the exact number does not matter.
 const behind = (ms) => (ms < 1000 ? `+${Math.round(ms)} мс` : `+${(ms / 1000).toFixed(1).replace('.', ',')} с`);
 const lateList = (f, a) => (a.late || []).map((x) => `${esc(f.seats[x.seat])} ${behind(x.behind)}`);
+// Line icons, 24 × 24.
+const ICONS = {
+  ok: '<path d="M4 12.5l5.5 5.5L20 6.5"/>',
+  no: '<path d="M6 6l12 12M18 6L6 18"/>',
+  maybe: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.4 2"/>',
+  reset: '<g fill="currentColor" stroke="none"><ellipse cx="5" cy="11" rx="2" ry="2.7" transform="rotate(-20 5 11)"/><ellipse cx="9.3" cy="6.3" rx="2.1" ry="2.9"/><ellipse cx="14.7" cy="6.3" rx="2.1" ry="2.9"/><ellipse cx="19" cy="11" rx="2" ry="2.7" transform="rotate(20 19 11)"/><path d="M12 11.3c3 0 5.8 3.6 5.8 6.3 0 2-1.4 2.9-3 2.9-1.200 0-1.800-.5-2.800-.5s-1.600.5-2.800.5c-1.600 0-3-.9-3-2.900 0-2.700 2.800-6.300 5.800-6.300z"/></g>',  // a cat's paw: pressed by accident
+  stop: '<path d="M5.2 8.5A8 8 0 1 1 4 12.6"/><path d="M4.6 3.8v5h5"/>',
+  start: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/>',
+  prev: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>',
+  undo: '<path d="M9 5L4 10l5 5"/><path d="M4 10h10a5.5 5.5 0 0 1 0 11h-3"/>',
+  cut: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+  finish: '<path d="M5 21V4h13l-3 4.5 3 4.5H5"/>',
+  edit: '<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/>',
+};
+const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
+const isChosen = (key, f) => CHOICES[mode(f)][choice] === key && !onQuestion;
+function bigButton(key, f, text, kbds, attrs) {
+  const off = locked(key), chosen = isChosen(key, f) && !off;
+  // Not available with the firmware of today: visible, explains itself, but does not look like the button to press.
+  if (off) return `<button class="${key} todo" ${attrs.replace(/ data-tip="[^"]*"/, '')} data-tip="Пока только с пульта: ${NEEDS}." data-fast aria-disabled="true"><b>${icon(key)}${text}</b><span>🔧 с пульта</span></button>`;
+  return `<button class="${key} ${chosen ? 'chosen' : ''}" ${attrs} data-fast ${allowed(key, f) ? '' : 'disabled'}><b>${icon(key)}${text}</b>
+    <span>${kbds.map((k) => `<kbd>${k}</kbd>`).join(' ')}${chosen ? ' <kbd class="enter">Enter</kbd> <kbd class="enter">Пробел</kbd>' : ''}</span></button>`;
+}
 function answersHtml(f) {
-  const a = target(f), m = mode(f);
-  const name = (q) => (Math.floor(q / 5) === Math.floor(f.q / 5) ? '' : `Тема ${Math.floor(q / 5) + 1}, `) + VALUES[q % 5];
-  const about = {
-    ok: () => [`Верно +${a.value}`, '+', 'data-act="mark" data-r="ok"'],
-    no: () => [`Неверно −${a.value}`, '−', 'data-act="mark" data-r="no"'],
-    maybe: () => ['Пока минус', 'M', 'data-act="mark" data-r="maybe" title="Ведущий не уверен: решим позже"'],
-    reset: () => [a ? 'Сбросить' : 'Сбросить отсчёт', 'R', 'data-act="reset"'],
-    start: () => ['START', 'S', 'data-act="start"'],
-    prev: () => [f.q ? `◀ ${name(f.q - 1)}` : '◀', '', 'data-act="step" data-by="-1" aria-label="Предыдущий вопрос"'],
-    next: () => [f.q + 1 < size(f) ? `${a ? `Это уже ${name(f.q + 1).replace('Т', 'т')}` : name(f.q + 1)} ▶` : 'Конец ▶', '', 'data-act="step" data-by="1" aria-label="Следующий вопрос"'],
-  };
-  return `<div class="answers m-${m}">${CHOICES[m].map((key, i) => {
-    const [text, kbd, attrs] = about[key](), chosen = choice === i;
-    if (locked(key, a)) return `<button class="${key} todo ${chosen ? 'chosen' : ''}" ${attrs} data-fast aria-disabled="true"><b>🔧 ${text}</b><span>пока с пульта, ${NEEDS}</span></button>`;
-    return `<button class="${key} ${chosen ? 'chosen' : ''}" ${attrs} data-fast ${allowed(key, f) ? '' : 'disabled'}><b>${text}</b>
-      <span><kbd>${i + 1}</kbd>${kbd && ` <kbd>${kbd}</kbd>`}${chosen ? ' <kbd class="enter">Enter</kbd> <kbd class="enter">Пробел</kbd>' : ''}</span></button>`;
-  }).join('')}</div>`;
+  const value = target(f)?.value ?? VALUES[Math.min(f.q, size(f) - 1) % 5];
+  return `<div class="answers">${mode(f) === 'timer' ? bigButton('stop', f, 'Сбросить', ['R'], 'data-act="stop" data-tip="Остановить отсчёт. Вопрос останется тем же."')
+    : bigButton('start', f, 'START', ['S'], 'data-act="start"')}
+    ${bigButton('ok', f, `Верно +${value}`, ['1', '+'], 'data-act="mark" data-r="ok"')}
+    ${bigButton('no', f, `Неверно −${value}`, ['2', '−'], 'data-act="mark" data-r="no"')}
+    ${bigButton('reset', f, 'Ой', ['3'], 'data-act="reset" data-tip="Это был не ответ. Нажатие не считается, вопрос останется тем же."')}
+    ${bigButton('maybe', f, 'Пока минус', ['4', 'M'], 'data-act="mark" data-r="maybe" data-tip="Ведущий не уверен. Пока считается минусом, решение можно принять позже: напоминание останется наверху."')}</div>`;
+}
+// Beside the name: the way out when the same player answers twice.
+function barButton(f) {
+  if (mode(f) !== 'again') return '';
+  const q = f.q + 1, text = q < size(f) ? `Это уже ${q % 5 ? '' : `тема ${q / 5 + 1}, `}${VALUES[q % 5]}` : 'Это уже конец';
+  return `<div class="answers side">${bigButton('next', f, text, ['Shift', '→'], 'data-act="step" data-by="1"')}</div>`;
 }
 
 // The oldest minus that is still to be decided.
 function doubtHtml(f) {
   const [a, ...rest] = doubts(f);
   if (!a) return '';
-  const button = (res, text) => `<button class="${res}" data-act="decide" data-id="${a.id}" data-r="${res}">${text}</button>`;
+  const button = (res, text) => `<button class="${res}" data-act="decide" data-id="${a.id}" data-r="${res}">${icon(res)}${text}</button>`;
   return `<div class="doubt" ${seatStyle(a.seat)}><span><small>Пока минус${rest.length ? `, ещё ${rest.length}` : ''}</small>
     <b>${esc(f.seats[a.seat])}</b>, тема ${Math.floor(a.q / 5) + 1}, ${a.value}</span>${button('ok', 'Верно')}${button('no', 'Неверно')}</div>`;
 }
 
 function noteFor(f, a) {
   const b = before(f, a);
-  return (a.again ? 'На этот вопрос уже есть ответ этого игрока' : a.ms ? `${secs(a.ms)} отсчёта` : '')
+  return (a.again ? 'На этот вопрос уже есть ответ этого игрока' : a.ms ? `${secs(a.ms)} после START` : '')
     + (b ? ` <button data-act="pick" data-id="${b.id}">До этого без отметки: ${esc(f.seats[b.seat])}</button>` : '');
 }
 
 function floorHtml(f) {
   const bar = (cls, style, where, title, note, tools = '') => `<section class="floor ${cls}" ${style} aria-live="assertive">
-    ${where}<div class="what"><b class="who">${title}</b><span class="note">${note}</span></div>${tools}</section>`;
+    ${where}<div class="what"><b class="who">${title}</b><span class="note">${note}</span></div>${where && barButton(f)}${tools}</section>`;
   if (f.status === 'done') {
-    return bar('', '', '', 'Бой завершён', sentText(f), `<div class="idle"><button class="${f.sent?.key === blockKey(f) ? '' : 'primary'}" data-act="sheet-write">Записать в таблицу</button>
+    return bar('', '', '', 'Бой завершён', sentText(f), `<div class="idle">${app.sheet?.ready ? `<button class="${f.sent?.key === blockKey(f) ? '' : 'primary'}" data-act="sheet-write">Записать в таблицу</button>` : ''}
       <button data-act="view" data-v="setup">Следующий бой</button><button data-act="reopen">Вернуться к правке</button></div>`);
   }
   const a = target(f), big = a && (a.id === f.fresh || a.id === picked), state = app.base.state, over = f.q >= size(f);
-  const where = (q) => `<div class="where ${mode(f)}"><button data-act="step" data-by="-1" ${q ? '' : 'disabled'} title="Предыдущий вопрос (Shift + ←)" aria-label="Предыдущий вопрос">◀</button>
-    <span>Тема ${Math.floor(q / 5) + 1}<b>${VALUES[q % 5]}</b></span><button data-act="step" data-by="1" title="Следующий вопрос (Shift + →)" aria-label="Следующий вопрос">▶</button></div>`;
-  if (big) return bar('p', seatStyle(a.seat), where(a.q), esc(f.seats[a.seat]), noteFor(f, a)) + answersHtml(f);
+  const where = (q) => `<div class="where ${mode(f)} ${onQuestion ? 'picking' : ''}"><button class="${mode(f) === 'idle' && isChosen('prev', f) ? 'chosen' : ''}" data-act="step" data-by="-1" ${q ? '' : 'disabled'} title="Предыдущий вопрос (Shift + ←)" aria-label="Предыдущий вопрос">${icon('prev')}</button>
+    <span>Тема ${Math.floor(q / 5) + 1}<b>${VALUES[q % 5]}</b><kbd>${onQuestion ? '←' : '↑'}</kbd>${onQuestion ? '<kbd>→</kbd>' : ''}</span><button class="${mode(f) === 'idle' && isChosen('next', f) ? 'chosen' : ''}" data-act="step" data-by="1" title="Следующий вопрос (Shift + →)" aria-label="Следующий вопрос">${icon('next')}</button></div>`;
+  if (big) return bar('p', seatStyle(a.seat), where(a.q), `<i class="who-no">P${a.seat + 1}</i>${esc(f.seats[a.seat])}`, noteFor(f, a)) + answersHtml(f);
   if (over && !a) {
     return bar('', '', '', 'Вопросы закончились', '', `<div class="idle"><button class="primary" data-act="finish">Завершить бой</button>
       <button data-act="themes" data-step="1">Ещё одна тема</button></div>`);
   }
   const running = state === 'running';
-  const title = running ? '<span id="clock"></span>' : state === 'timeout' ? 'Время вышло' : f.started ? 'Читают вопрос' : 'Бой не начался';
+  const title = running ? '<span id="clock"></span>' : state === 'timeout' ? 'Время вышло' : f.started ? '' : 'Бой не начался';
   let note = '';
   if (a) {
     note = `<i class="tag" ${seatStyle(a.seat)}>${esc(f.seats[a.seat])}</i> ещё не отмечен`;
@@ -587,14 +661,14 @@ function boardHtml(f) {
         totals[seat] += sum;
         return `${row}<td class="part">${any ? num(sum) : ''}</td>`;
       }).join('');
-      return `<tr ${seatStyle(seat)}><th class="name">${esc(name)}</th>${cells}${pad}<td class="total">${num(totals[seat])}</td></tr>`;
+      return `<tr ${seatStyle(seat)}><th class="name"><i class="seat-no">P${seat + 1}</i>${esc(name)}</th>${cells}${pad}<td class="total">${num(totals[seat])}</td></tr>`;
     }).join('');
     html += `<table class="protocol">${head}${rows}</table>`;
   }
   const least = usedThemes(f);
   return `<div class="scroll">${html}</div>${locked ? '' : `<p class="tools"><button data-act="themes" data-step="1" ${f.themes >= MAX_THEMES ? 'disabled' : ''}>Добавить тему</button>
     <button data-act="themes" data-step="-1" ${f.themes <= least ? 'disabled' : ''}>Убрать последнюю тему</button>
-    <span>Нажмите на клетку: −, ещё раз +, ещё раз пусто. С клавиатуры: <kbd>↓</kbd> войти в таблицу, <kbd>Esc</kbd> выйти. <kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> сменить текущий вопрос.</span></p>`}`;
+    <span>Нажмите на клетку: −, ещё раз +, ещё раз пусто. С клавиатуры: <kbd>↓</kbd> войти в таблицу, <kbd>Esc</kbd> выйти. <kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> сменить текущий вопрос. <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> вместо стрелок.</span></p>`}`;
 }
 
 // Points won and lost, and how many answers of each value: the counts that go to the sheet.
@@ -628,7 +702,7 @@ function seatsHtml(f) {
     const hit = performance.now() - hits[i] < 250;
     const foot = !f.started && f.log.length ? (strays ? '<b title="Кнопка работает">✓</b>' : '') : '';
     return `<button class="seat ${on?.seat === i && on.id === f.fresh ? 'on' : ''} ${hit ? 'hit' : ''}" ${seatStyle(i)} data-act="buzz" data-seat="${i}" data-fast>
-      <span class="p" title="Щелчок или Shift + ${i + 1}: записать нажатие вручную">P${i + 1}</span><span class="n">${esc(name)}${foot && ` ${foot}`}</span><span class="lag">${lag ? behind(lag.behind) : unknown(i) ? `<i class="todo" title="Отставание: ${NEEDS}">🔧 мс</i>` : ''}</span><span class="sc"><span class="s">${num(s.total)}</span><small>${plusMinus(v.plus, v.minus)}</small></span></button>`;
+      <span class="p">P${i + 1}</span><span class="n">${esc(name)}${foot && ` ${foot}`}</span><span class="lag">${lag ? behind(lag.behind) : unknown(i) ? `<i class="todo" title="Отставание: ${NEEDS}">🔧 мс</i>` : ''}</span><span class="sc"><span class="s">${num(s.total)}</span><small>${plusMinus(v.plus, v.minus)}</small></span></button>`;
   }).join('');
 }
 
@@ -637,40 +711,39 @@ const SIGN = { ok: ['+', 'верно'], no: ['−', 'неверно'], maybe: ['
 const signButtons = (a, name) => `<div class="set" role="group" aria-label="${name}, результат">${Object.entries(SIGN).map(([k, [t, title]]) =>
   `<button data-act="set" data-id="${a.id}" data-r="${k}" aria-pressed="${stateOf(a) === k}" title="${title}" aria-label="${title}">${t}</button>`).join('')}</div>`;
 
+// One line per question, the newest on top; a click opens the details and the rare repairs.
+const logOpen = new Set();
 function logHtml(f) {
-  const sum = [0, 0, 0, 0];
-  const items = f.journal;
-  const groups = [];
-  for (const x of items) {
-    if (groups.at(-1)?.q !== x.q) groups.push({ q: x.q, from: x.from, rows: [], strays: [] });
+  const sum = [0, 0, 0, 0], groups = [];
+  for (const x of f.journal) {
+    if (groups.at(-1)?.q !== x.q) groups.push({ q: x.q, from: x.from, chips: [], more: [], strays: new Map() });
     const g = groups.at(-1);
     g.from ??= x.from;
-    if (x.stray) { g.strays.push(x.stray); continue; }
-    if (x.text) { g.rows.push(`<p class="hint">${x.text}</p>`); continue; }
+    if (x.stray) { g.strays.set(x.stray.seat, (g.strays.get(x.stray.seat) || 0) + 1); continue; }
+    if (x.text) { g.chips.push(`<span class="nobody">${x.text}</span>`); continue; }
     const { a } = x, name = esc(f.seats[a.seat]);
     const delta = a.result === 'ok' ? a.value : a.result === 'no' ? -a.value : 0;
     sum[a.seat] += delta;
     const shown = a.moot ? `<s>${a.was === 'ok' ? '+' : '−'}${a.value}</s>` : a.maybe ? `−${a.value}?` : isOpen(a) ? '?' : delta > 0 ? `+${delta}` : num(delta);
-    const how = [a.moot ? 'не считается, раньше ответили верно' : '', a.ms ? `${secs(a.ms)} отсчёта` : a.manual ? 'вписано вручную' : '', ...lateList(f, a)].filter(Boolean).join(', ');
-    g.rows.push(`<div class="ev" ${seatStyle(a.seat)}><b class="pm ${isOpen(a) ? 'open' : a.result}">${shown}</b>
-      <span>${name}<small>${how}</small></span><span class="sum" title="Счёт после ответа">${num(sum[a.seat])}</span>
-      ${a.moot ? '' : signButtons(a, name)}</div>`);
+    g.chips.push(`<span class="chip" ${seatStyle(a.seat)}>${name} <b class="pm ${isOpen(a) ? 'open' : a.result}">${shown}</b></span>`);
+    const facts = [a.moot ? 'не считается: раньше ответили верно' : '', a.ms ? `нажатие через ${secs(a.ms).replace(' с', ' с')}` : a.manual ? 'вписано вручную' : '',
+      a.late?.length ? `следом: ${lateList(f, a).join(', ')}` : '', `счёт после ответа ${num(sum[a.seat])}`].filter(Boolean).join('; ');
+    g.more.push(`<div class="ev" ${seatStyle(a.seat)}><b>${name}</b>${a.moot ? '<i></i>' : signButtons(a, name)}<small>${facts}</small></div>`);
   }
-  const html = groups.reverse().map((g) => {
-    const by = new Map();
-    g.strays.forEach((a) => by.set(a.seat, (by.get(a.seat) || 0) + 1));
-    const label = (q) => `Тема ${Math.floor(q / 5) + 1}, ${VALUES[q % 5]}`;
-    const canEdit = g.q !== null && f.status !== 'done', from = g.from ?? null;
-    const title = g.q === null ? '' : !canEdit ? `<h3>${label(g.q)}</h3>` : `<h3>${f.answers.some((a) => a.q === g.q)
-      ? `<select data-q="${g.q}" aria-label="Перенести только этот вопрос" title="Перенести только этот вопрос">${[...Array(size(f)).keys()].map((q) => `<option value="${q}" ${q === g.q ? 'selected' : ''}>${label(q)}</option>`).join('')}</select>` : label(g.q)}
-      ${from === null ? '' : `<span class="shift"><button data-act="shift" data-by="-1" data-from="${from}" ${g.q ? '' : 'disabled'} title="Этот вопрос и всё после него на один раньше" aria-label="Сдвинуть раньше">◀</button>всё отсюда<button data-act="shift" data-by="1" data-from="${from}" title="Здесь пропущен вопрос: этот и всё после него на один позже" aria-label="Сдвинуть позже">▶</button></span>`}</h3>`;
-    return `<section>${title}${g.rows.reverse().join('')}${by.size ? `<p class="hint">Левые: ${[...by].map(([seat, n]) => esc(f.seats[seat]) + (n > 1 ? ` ×${n}` : '')).join(', ')}</p>` : ''}</section>`;
+  const label = (q) => `Тема ${Math.floor(q / 5) + 1}, ${VALUES[q % 5]}`;
+  const html = groups.reverse().map((g, i) => {
+    if (g.q === null) return `<section class="line">${g.chips.join('')}</section>`;
+    const canEdit = f.status !== 'done', from = g.from ?? null, theme = Math.floor(g.q / 5);
+    const strays = g.strays.size ? `<p>Левые нажатия: ${[...g.strays].map(([seat, n]) => esc(f.seats[seat]) + (n > 1 ? ` ×${n}` : '')).join(', ')}</p>` : '';
+    const move = canEdit && f.answers.some((a) => a.q === g.q) ? `<label>Это был вопрос <select data-q="${g.q}">${[...Array(size(f)).keys()].map((q) => `<option value="${q}" ${q === g.q ? 'selected' : ''}>${label(q)}</option>`).join('')}</select></label>` : '';
+    const shift = canEdit && from !== null ? `<span class="shift">Этот вопрос и все после него: <button data-act="shift" data-by="-1" data-from="${from}" ${g.q ? '' : 'disabled'}>${icon('prev')}на один раньше</button>
+      <button data-act="shift" data-by="1" data-from="${from}">на один позже${icon('next')}</button></span>` : '';
+    return `<section class="${groups[i - 1] && Math.floor(groups[i - 1].q / 5) === theme ? '' : 'new-theme'}"><details data-log="${g.q}" ${logOpen.has(g.q) ? 'open' : ''}><summary class="line"><span class="at">Тема ${theme + 1}</span><b class="worth">${VALUES[g.q % 5]}</b>
+      <span class="chips">${g.chips.join('')}</span><span class="fix">${canEdit ? 'исправить' : 'подробнее'}</span></summary><div class="more">${g.more.join('')}${strays}${move || shift ? `<div class="repair">${move}${shift}</div>` : ''}</div></details></section>`;
   }).join('');
-  const strays = [...f.strays].reverse().map((a) => `<li ${seatStyle(a.seat)}><span>${esc(f.seats[a.seat])}<small>тема ${Math.floor(a.q / 5) + 1}, ${a.value}</small></span>
-      ${signButtons(a, esc(f.seats[a.seat]))}</li>`).join('');
-  return `<h2>Журнал</h2>
-    ${strays ? `<details ${logHtml.open ? 'open' : ''}><summary>Левые нажатия: ${f.strays.length}</summary><ol>${strays}</ol></details>` : ''}
-    <div class="journal">${html}</div>`;
+  const strays = [...f.strays].reverse().map((a) => `<li ${seatStyle(a.seat)}><span class="chip">${esc(f.seats[a.seat])}</span><small>${label(a.q)}</small>${signButtons(a, esc(f.seats[a.seat]))}</li>`).join('');
+  return `<h2>Журнал</h2><div class="journal">${html || '<p class="hint">Пока пусто.</p>'}</div>
+    ${strays ? `<details class="strays" ${logHtml.open ? 'open' : ''}><summary>Левые нажатия: ${f.strays.length}. Если какое-то было ответом, отметьте его</summary><ol>${strays}</ol></details>` : ''}`;
 }
 
 function simHtml() {
@@ -688,8 +761,24 @@ function simHtml() {
       ${on ? '<button class="quiet" data-act="sim-new">Заново</button>' : ''}
       <details class="opts" ${simHtml.open ? 'open' : ''}><summary>Настройки эмуляции</summary><div>${group('speed', 'Скорость', [[1, '×1'], [3, '×3'], [10, '×10']])}
       ${group('strays', 'Левые нажатия', [['none', 'нет'], ['few', 'мало'], ['many', 'много']])}
-      ${group('marks', 'Отмечаю', [['wait', 'я, игра ждёт'], ['me', 'я, игра не ждёт'], ['auto', 'само']])}</div></details>
+      ${group('marks', 'Отмечаю', [['wait', 'я, игра ждёт'], ['me', 'я, игра не ждёт'], ['auto', 'само']])}<span>Shift + 1–4: нажать за игрока</span></div></details>
       <div class="say" aria-live="off">${room.lines.map((t, i) => `<p>${esc(t)}${!i && room.playing && room.waiting ? ' <b>Игра ждёт вас</b>' : ''}</p>`).join('')}</div></div>${report}`;
+}
+
+// Makes the children of `el` equal to those of `to` without replacing elements that can stay:
+// a replaced button would lose the mouse and the keyboard for a moment and flicker.
+function sync(el, to) {
+  const now = [...el.childNodes], next = [...to.childNodes];
+  next.forEach((b, i) => {
+    const a = now[i];
+    if (!a) return el.append(b);
+    if (a.nodeName !== b.nodeName) return a.replaceWith(b);
+    if (b.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
+    for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+    for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+    sync(a, b);
+  });
+  now.slice(next.length).forEach((a) => a.remove());
 }
 
 // Only the parts that changed are replaced, so clicks and open lists survive the running game.
@@ -698,7 +787,11 @@ function part(id, html) {
   if (el.html === html || (id === '#log' && el.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) return;
   const cell = el.contains(document.activeElement) && document.activeElement.matches('.c') ? { ...document.activeElement.dataset } : null;
   el.html = html;
-  el.innerHTML = html;
+  if (/^#(floor|fhead|seats|sim|nav|links)$/.test(id)) {
+    const fresh = document.createElement('div');
+    fresh.innerHTML = html;
+    sync(el, fresh);
+  } else el.innerHTML = html;
   if (cell) focusCell(+cell.q, +cell.seat);
 }
 
@@ -733,25 +826,33 @@ function setMain(html) {
   $('#main').innerHTML = html;
 }
 
+const TIPS = {
+  sheet: 'Пока не работает. После каждого боя приложение будет само записывать результаты в таблицу Google.',
+  undo: 'Отменить последнее действие: отметку, исправление или переход. Можно нажать несколько раз.',
+  cut: 'Вопрос не считается ни для кого: все плюсы и минусы за него убираются. Например, если вопрос оказался с ошибкой.',
+  edit: 'Исправить имена игроков или номер боя.',
+};
 function renderFight() {
   const f = F();
   if (!f) {
     setMain('<div class="head"><h1>Боёв ещё не было</h1></div><p><button class="primary" data-act="view" data-v="setup">Начать бой</button></p>');
     return;
   }
-  if (!$('#floor')) setMain(`<section class="sim" id="sim"></section><div class="head" id="fhead"></div>
+  if (!$('#floor')) setMain(`<div class="head" id="fhead"></div>
     <div id="floor"></div><div class="seats" id="seats"></div><div id="board"></div><div id="stats"></div><section class="log" id="log"></section>`);
   const now = target(f), id = now ? `${now.id} ${now.again}` : `${mode(f)} ${f.q}`;
+  if (now?.id !== lastTarget || f.q >= size(f) && !now) onQuestion = false;  // somebody has just pressed
+  lastTarget = now?.id;
   if (id !== targetId) {
     targetId = id;
     targetAt = performance.now();
     choice = usual(f);
     if (now && document.activeElement !== document.body) document.activeElement?.matches('button') && document.activeElement.blur();
   }
-  part('#sim', SIM ? simHtml() : '');
-  const small = (act, text, key = '') => `<button class="quiet" data-act="${act}" ${act === 'undo' && !undo.length ? 'disabled' : ''}>${text}${key && ` <kbd>${key}</kbd>`}</button>`;
+  if (SIM) part('#sim', simHtml());
+  const small = (act, text, key = '') => `<button class="quiet" data-act="${act}" data-tip="${TIPS[act]}" ${act === 'undo' && !undo.length ? 'disabled' : ''}>${icon(act)}${text}${key && ` <kbd>${key}</kbd>`}</button>`;
   part('#fhead', `<h1>${f.n} бой</h1>${doubtHtml(f)}${f.status === 'done' ? '' : (f.log.length ? small('undo', 'Отменить', 'U') + small('cut', 'Снять вопрос', 'X') : '')
-    + small('edit', 'Имена и номер') + (f.log.length && f.status !== 'done' ? small('finish', 'Завершить бой') : '')}`);
+    + small('edit', 'Имена и номер')}`);  // the fight is finished from the bar, after the last question
   part('#floor', floorHtml(f));
   part('#seats', seatsHtml(f));
   part('#board', boardHtml(f));
@@ -776,7 +877,7 @@ function setupHtml() {
         ${f ? '' : `<label>Тем <input name="themes" type="number" min="1" max="${MAX_THEMES}" required value="${last?.themes ?? USUAL_THEMES}"></label>`}
         <button class="primary" ${going ? 'disabled' : ''}>${f ? 'Сохранить' : 'Начать бой'}</button>${going ? `<span class="warn">Сначала завершите ${going.n} бой</span>` : ''}</div></form>
     ${list ? `<section class="history"><h2>На этом компьютере</h2><div class="scroll"><table class="lineup"><tbody>${list}</tbody></table></div></section>` : ''}
-    <p class="hint foot"><a href="?${SIM ? '' : 'sim'}">${SIM ? 'Вернуться к настоящей игре' : 'Попробовать с эмуляцией'}</a>. Бои в эмуляции не сохраняются.</p>`;
+    ${SIM ? '' : '<p class="hint foot"><a href="?sim">Попробовать с эмуляцией</a>, без базы. Бои в эмуляции не сохраняются.</p>'}`;
 }
 document.addEventListener('submit', (e) => {
   if (e.target.id !== 'lineup') return;
@@ -816,6 +917,7 @@ function act(b) {
 }
 // Marks and buzzers react to the press itself, not to its release.
 document.addEventListener('pointerdown', (e) => {
+  if (onQuestion && !e.target.closest('.where')) { onQuestion = false; render(); }
   const b = e.target.closest('[data-fast]');
   if (b && e.button === 0) act(b);
 });
@@ -824,8 +926,12 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   if (e.detail > 0) b.blur();  // after a mouse click Space and Enter must not press it again
   if (!(b.hasAttribute('data-fast') && e.detail > 0)) act(b);
+  if (b.closest('#fhead') && (b.dataset.act !== 'undo' || b.disabled)) b.blur();
 });
-document.addEventListener('toggle', (e) => { (e.target.closest('#log') ? logHtml : e.target.closest('#stats') ? statsHtml : simHtml).open = e.target.open; }, true);
+document.addEventListener('toggle', (e) => {
+  const q = e.target.dataset.log;
+  if (q !== undefined) return void (e.target.open ? logOpen.add(+q) : logOpen.delete(+q));
+  (e.target.closest('#log') ? logHtml : e.target.closest('#stats') ? statsHtml : simHtml).open = e.target.open; }, true);
 
 document.addEventListener('change', (e) => {
   const d = e.target.dataset;
@@ -850,17 +956,28 @@ function keyOf(e) {
   if (e.key === '-' || e.key === '_') return 'Minus';
   return e.key && /^(Equal|Minus)$/.test(e.code) ? '' : e.code;
 }
+// As in vim: h j k l are the arrows, by their place on the keyboard, so in any layout.
+const HJKL = { KeyH: 'ArrowLeft', KeyJ: 'ArrowDown', KeyK: 'ArrowUp', KeyL: 'ArrowRight' };
 document.addEventListener('keydown', (e) => {
-  const code = keyOf(e);
+  let code = keyOf(e);
   const f = F(), typing = /INPUT|SELECT|TEXTAREA|SUMMARY/.test(e.target.tagName) || document.querySelector('dialog[open]');
+  if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey) code = HJKL[code] || code;
   if (view === 'fight' && !typing && code === 'KeyZ' && (e.metaKey || e.ctrlKey) && !e.shiftKey) {
     e.preventDefault();
     ACTIONS.undo();
     return render();
   }
+  if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && tabsKey(code)) {
+    e.preventDefault();
+    return render();
+  }
   if (view === 'fight' && !typing && f && f.status !== 'done' && e.shiftKey && /^Arrow(Left|Right)$/.test(code)) {
     e.preventDefault();
     ACTIONS.step({ by: code === 'ArrowRight' ? 1 : -1 });
+    return render();
+  }
+  if (view === 'fight' && !typing && f && f.status !== 'done' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !(/Enter|Space/.test(code) && e.target.closest?.('button')) && questionKey(code)) {
+    e.preventDefault();
     return render();
   }
   if (view === 'fight' && !typing && f && f.status !== 'done' && !e.metaKey && !e.ctrlKey && !e.altKey &&
@@ -869,6 +986,8 @@ document.addEventListener('keydown', (e) => {
     return render();
   }
   if (/^(Space|Enter)$/.test(code) && e.target.closest?.('button')) return;  // a button chosen with Tab
+  // On the other pages the browser scrolls by the arrows itself, but not by letters.
+  if (view !== 'fight' && !typing && HJKL[e.code] && /Up|Down/.test(code) && !e.metaKey && !e.ctrlKey && !e.altKey) return scrollBy(0, code === 'ArrowDown' ? 60 : -60);
   if (view !== 'fight' || typing || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   const n = /^(Digit|Numpad)[1-4]$/.test(code) ? code.at(-1) - 1 : -1;
   // Shift + digit records a player's press by hand.
@@ -897,6 +1016,7 @@ setInterval(() => {
   advance(dt * (room.playing ? room.options.speed : 1));
   showClock();
 }, 40);
+$('#emulator').hidden = !SIM;
 restore();
 if (!T.fights.length) view = 'setup';
 // Two tabs would overwrite each other's fights.

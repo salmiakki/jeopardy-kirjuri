@@ -213,15 +213,3 @@ dialog menu { display: flex; justify-content: flex-end; gap: 10px; margin: 0; pa
   main { padding: 16px; }
 }
 
-/* ---- Prototype ---- */
-.answers .todo { border-style: dashed; --a: var(--muted); } .answers .todo b { font-size: 23px; } .answers .todo span { font-size: 14px; }
-.lag .todo { font-style: normal; font-weight: 400; font-size: 14px; color: var(--muted); }
-.brand { font-weight: 700; } .links button { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pick input { font-weight: 600; } .go label { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .go input { width: 80px; }
-.lineup td.hint { color: var(--muted); } .lineup td:last-child { white-space: nowrap; } .foot { margin-top: 24px; }
-dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-wrap: wrap; gap: 8px; } #dlg-write { width: min(860px, 94vw); }
-#dlg-write table { font-size: 15px; } #dlg-write th, #dlg-write td { padding: 5px 7px; text-align: center; border-top: 1px solid var(--line); } #dlg-write :is(th, td):first-child { text-align: left; }
-#dlg-write td.diff { background: #8a4200; } #dlg-write s { color: #ffd9b0; }
-[hidden] { display: none !important; }
-/* Not available yet: may be focused, but must not look like the button to press. */
-.answers .todo.chosen { background: var(--panel); color: var(--a); }
