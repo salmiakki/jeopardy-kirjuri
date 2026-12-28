@@ -431,7 +431,7 @@ function check() {
 const ACTIONS = {
   view: (d) => { view = d.v; editing = false; },
   start: () => {
-    if (locked('start')) return toast(`START пока только с пульта: ${NEEDS}`);
+    if (locked('start')) return toast('START отсюда пока не поддерживается. Нажмите его на пульте ведущего.');
     if (app.base.state === 'answering' && !target()) app.base.reset();  // the number is still shown, but it is dealt with
     app.base.start();
   },
@@ -444,7 +444,7 @@ const ACTIONS = {
       const earlier = before(f, a);
       addMove({ type: 'drop', id: a.id });
       picked = earlier?.id ?? null;  // back to the one who was interrupted
-    } else if (locked('stop') && app.base.state === 'running') return toast(`Сброс отсчёта пока только с пульта: ${NEEDS}`);
+    } else if (locked('stop') && app.base.state === 'running') return toast('Сброс отсюда пока не поддерживается. Нажмите RESET на пульте ведущего.');
     app.base.reset();
   },
   buzz: (d) => { app.base.press(+d.seat); },
@@ -570,8 +570,8 @@ const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"
 const isChosen = (key, f) => CHOICES[mode(f)][choice] === key && !onQuestion;
 function bigButton(key, f, text, kbds, attrs) {
   const off = locked(key), chosen = isChosen(key, f) && !off;
-  // Not available with the firmware of today: visible, explains itself, but does not look like the button to press.
-  if (off) return `<button class="${key} todo" ${attrs.replace(/ data-tip="[^"]*"/, '')} data-tip="Пока только с пульта: ${NEEDS}." data-fast aria-disabled="true"><b>${icon(key)}${text}</b><span>🔧 с пульта</span></button>`;
+  // Not available with the firmware of today: marked, can be pressed, and a toast says so.
+  if (off) return `<button class="${key} todo" ${attrs.replace(/ data-tip="[^"]*"/, '')} data-fast><b>${icon(key)}${text}</b><span><kbd>${kbds[0]}</kbd> 🔧 с пульта</span></button>`;
   return `<button class="${key} ${chosen ? 'chosen' : ''}" ${attrs} data-fast ${allowed(key, f) ? '' : 'disabled'}><b>${icon(key)}${text}</b>
     <span>${kbds.map((k) => `<kbd>${k}</kbd>`).join(' ')}${chosen ? ' <kbd class="enter">Enter</kbd> <kbd class="enter">Пробел</kbd>' : ''}</span></button>`;
 }

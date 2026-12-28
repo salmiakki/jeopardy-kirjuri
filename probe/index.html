@@ -10,17 +10,35 @@
   #bar { display: flex; gap: 10px; flex-wrap: wrap; } #state { font-size: 20px; font-weight: 600; margin: 16px 0 4px; } #boot { color: #ffe07a; min-height: 1.4em; }
   #log { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; background: #0d1f2d; border-radius: 8px; padding: 12px; height: 60vh; overflow: auto; }
   #log div { display: grid; grid-template-columns: 110px 1fr 290px; gap: 10px; } #log time { color: #8ba3b5; } #log b { color: #6fc1ff; } #log span { overflow-wrap: anywhere; white-space: pre-wrap; }
+  p, ol { max-width: 800px; } ol { padding-left: 24px; margin: 12px 0 20px; } li { margin: 5px 0; } a { color: #6fc1ff; }
+  details { margin: 0 0 20px; } summary { cursor: pointer; color: #6fc1ff; } ul { padding-left: 24px; }
+  li button { padding: 4px 10px; }
 </style>
 <h1>Проба базы</h1>
+<p>Проверяем, что браузер слышит настоящую базу <a href="https://github.com/alexander-krotov/wireless-jeopardy-esp32">wireless-jeopardy-esp32</a>. Страница показывает всё, что база пишет по USB, а сама ей ничего не отправляет. Устанавливать ничего не надо, лог остаётся на этом компьютере.</p>
+<ol>
+  <li>Откройте страницу в Chrome или Edge на компьютере. Подключите базу USB-кабелем, который передаёт данные, а не только заряжает.</li>
+  <li>Нажмите «Подключить базу» и выберите её в окне браузера. Посмотрите, не перезапустилась ли база в этот момент.</li>
+  <li>Понажимайте: START и кнопку игрока, кнопку без START, START и никто, RESET посреди отсчёта, двое почти сразу. Каждое нажатие, которое показала база, должно появиться внизу, справа голубым пояснение.</li>
+  <li>Если что-то не совпало с экраном базы, нажмите «Записать замечание в лог» и напишите, что произошло, например: «нажал P2, база показала P3». Строка встанет в лог со временем.</li>
+  <li>Нажмите «Сохранить лог в файл» и пришлите файл. Напишите, какая версия прошивки на базе.</li>
+</ol>
+<details><summary>Если не получается</summary>
+  <ul>
+    <li><b>Базы нет в окне выбора:</b> попробуйте другой кабель. Не помогло: <button id="any">Выбрать из всех портов</button> В окне будут все устройства, а не только похожие на базу.</li>
+    <li><b>Порт не открывается:</b> закройте монитор порта и другие вкладки, которые подключены к базе. Слушать её может только одна программа.</li>
+    <li><b>Подключилась, но внизу пусто:</b> нажмите START на пульте. База пишет, только когда что-то происходит.</li>
+  </ul>
+</details>
 <div id="bar">
   <button class="main" id="open">Подключить базу</button>
-  <button id="any">Показать все порты</button>
   <button id="close" disabled>Отключить</button>
-  <button id="note">Добавить пометку</button>
+  <button id="note">Записать замечание в лог</button>
   <button id="save">Сохранить лог в файл</button>
 </div>
 <p id="state">Не подключена</p>
 <p id="boot"></p>
 <div id="log"></div>
+<p>Когда всё работает, нажмите «Отключить» и попробуйте <a href="../prototype/">прототип приложения</a>.</p>
 <script type="module" src="probe.js"></script>
 </html>

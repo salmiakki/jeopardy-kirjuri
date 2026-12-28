@@ -71,7 +71,7 @@ async function listen() {
 $('open').onclick = () => connect([{ usbVendorId: ESPRESSIF }]);
 $('any').onclick = () => connect([]);
 $('close').onclick = () => reader?.cancel();
-$('note').onclick = () => { const t = prompt('Что сейчас происходит?'); if (t) add(`-- пометка: ${t}`); };
+$('note').onclick = () => { const t = prompt('Что произошло? Запишем в лог с текущим временем.'); if (t) add(`-- замечание: ${t}`); };
 $('save').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([rows.join('\n') + '\n'], { type: 'text/plain' }));
