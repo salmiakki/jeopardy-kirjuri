@@ -395,6 +395,8 @@ class LiveBase {
   }
 }
 const NEEDS = 'нужна новая прошивка базы';
+const REMOTE_ONLY = `<p class="needs"><b>🔧 START и «Сбросить» пока нажимайте на пульте ведущего.</b>
+  Чтобы работали здесь: научить прошивку базы принимать эти команды по USB и перепрошить базу.</p>`;
 const locked = (name) => !app.base.can.commands && (name === 'start' || name === 'stop');
 
 app.base = new (SIM ? Base : LiveBase)((e) => {
@@ -534,7 +536,7 @@ const seatStats = (f, seat) => stats(f.answers.filter((a) => a.seat === seat));
 // ---- Rendering ----
 function renderTop() {
   const link = app.link?.state || ['--muted', 'База'], sheet = app.sheet?.state() || ['--muted', 'Таблица'], ready = app.sheet?.ready;
-  part('#links', `${SIM ? '' : `<button data-act="open-link" style="--c:var(${link[0]})">${esc(link[1])}</button>`}
+  part('#links', `${SIM ? '' : `<button data-act="open-link" ${app.link?.connected ? '' : 'class="off"'} style="--c:var(${link[0]})">${esc(link[1])}</button>`}
     <button data-act="open-link" style="--c:var(${sheet[0]})" ${ready ? '' : `data-tip="${TIPS.sheet}"`}>${ready ? esc(sheet[1]) : '<s>Таблица</s>'}</button>`);
   const on = app.link?.connected;
   $('#base-btn').textContent = on ? 'Отключить' : 'Подключить базу';
@@ -580,7 +582,7 @@ function answersHtml(f) {
     ${bigButton('ok', f, `Верно +${value}`, ['1', '+'], 'data-act="mark" data-r="ok"')}
     ${bigButton('no', f, `Неверно −${value}`, ['2', '−'], 'data-act="mark" data-r="no"')}
     ${bigButton('reset', f, 'Ой', ['3'], 'data-act="reset" data-tip="Это был не ответ. Нажатие не считается, вопрос останется тем же."')}
-    ${bigButton('maybe', f, 'Пока минус', ['4', 'M'], 'data-act="mark" data-r="maybe" data-tip="Ведущий не уверен. Пока считается минусом, решение можно принять позже: напоминание останется наверху."')}</div>`;
+    ${bigButton('maybe', f, 'Пока минус', ['4', 'M'], 'data-act="mark" data-r="maybe" data-tip="Ведущий не уверен. Пока считается минусом, решение можно принять позже: напоминание останется наверху."')}</div>${locked('start') ? REMOTE_ONLY : ''}`;
 }
 // Beside the name: the way out when the same player answers twice.
 function barButton(f) {

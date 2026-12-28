@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { BaseLog } from '../src/base-log.js';
+import { BaseLog } from '../prototype/src/base-log.js';
 
 // The log was recorded from the firmware itself (commit 6109f2f, run in its simulator):
 // START, P2, P3 too late; P4 without the timer, RESET; START and nobody; START twice, RESET.

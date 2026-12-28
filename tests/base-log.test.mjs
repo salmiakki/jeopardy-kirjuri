@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BaseLog, LineSplitter } from '../src/base-log.js';
+import { BaseLog, LineSplitter } from '../prototype/src/base-log.js';
 
 test('lines survive any split into chunks', () => {
   const text = 'один\r\nдва\nтри\n';

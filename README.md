@@ -5,14 +5,14 @@ Kirjuri по-фински: писарь, тот, кто ведёт записи 
 
 Работает с беспроводными кнопками, их прошивка: [wireless-jeopardy-esp32](https://github.com/alexander-krotov/wireless-jeopardy-esp32).
 
-**[Открыть приложение](https://salmiakki.github.io/jeopardy-kirjuri/)** (Chrome или Edge на компьютере) или [попробовать с эмуляцией игры](https://salmiakki.github.io/jeopardy-kirjuri/?sim), без кнопок.
+**[Открыть приложение](https://salmiakki.github.io/jeopardy-kirjuri/prototype/)** (Chrome или Edge на компьютере) или [попробовать с эмуляцией игры](https://salmiakki.github.io/jeopardy-kirjuri/prototype/?sim), без кнопок.
 
 Это прототип:
 
 - пока только экран боя: без турнира, очереди игроков и общих итогов;
 - слушает базу по USB, на нынешней прошивке. То, для чего нужна новая, помечено 🔧;
 - хранит текущий бой в браузере на этом компьютере, списка сыгранных боёв пока нет;
-- пишет бой в выбранную Google-таблицу. Пока не настроено, см. `config.js`.
+- пишет бой в выбранную Google-таблицу. Пока не настроено, см. `prototype/config.js`.
 
 Макет, его версии и проверки лежат в ветке [`mockups`](https://github.com/salmiakki/jeopardy-kirjuri/tree/mockups).
 

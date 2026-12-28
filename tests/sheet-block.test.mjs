@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fightRows, findBlock, isEmpty, sameRows, unknownNames } from '../src/sheet-block.js';
+import { fightRows, findBlock, isEmpty, sameRows, unknownNames } from '../prototype/src/sheet-block.js';
 
 const HEAD = ['', 'Место', 'Очки', 'Очки+', 'Очки-', 'Ответы+', 'Ответы-', 10, 20, 30, 40, 50, -10, -20, -30, -40, -50];
 const line = (name, counts = []) => [name, ...Array(6).fill(1), ...counts];

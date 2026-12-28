@@ -3,9 +3,9 @@
 cd "$(dirname "$0")/.." || exit 1
 chrome="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 tmp="$(mktemp -d)"; port=$((20000 + RANDOM % 20000))
-cp -R ./*.js ./*.css index.html src tests/browser "$tmp"
-sed 's#<script src="app.js"></script>#&<script src="browser/fight.js"></script>#' index.html > "$tmp/fight.html"
-sed 's#<script src="app.js"></script>#&<script src="browser/live.js"></script>#' index.html > "$tmp/live.html"
+cp -R prototype/. "$tmp"; cp -R tests/browser "$tmp"
+sed 's#<script src="app.js"></script>#&<script src="browser/fight.js"></script>#' prototype/index.html > "$tmp/fight.html"
+sed 's#<script src="app.js"></script>#&<script src="browser/live.js"></script>#' prototype/index.html > "$tmp/live.html"
 python3 -m http.server $port --bind 127.0.0.1 --directory "$tmp" >/dev/null 2>&1 & server=$!
 trap 'kill $server; wait $server 2>/dev/null; rm -rf "$tmp"' EXIT
 sleep 1

@@ -1,4 +1,4 @@
-import { BaseLog, LineSplitter } from '../src/base-log.js';
+import { BaseLog, LineSplitter } from '../prototype/src/base-log.js';
 
 const $ = (id) => document.getElementById(id);
 const ESPRESSIF = 0x303a;  // USB vendor id of the base
