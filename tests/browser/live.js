@@ -12,7 +12,29 @@ const press = (sel) => document.querySelector(sel).dispatchEvent(new PointerEven
 const text = (sel) => document.querySelector(sel)?.textContent || '';
 const score = () => [0, 1, 2, 3].map((i) => seatStats(F(), i).total).join();
 let wire = null, known = [], plugged = null;
-const newPort = () => ({ open: async function () { this.readable = new ReadableStream({ start: (c) => { wire = c; } }); }, close: async () => {} });
+// The firmware: old one reads nothing, so a line sent to it is never taken; new one follows docs/protocol.md.
+let commands = false, sent = [], closed = 0, floor = 'idle', round = 50;
+const reply = (...lines) => { for (const l of lines) wire.enqueue(new TextEncoder().encode(`${l}\r\n`)); };
+function obey(line) {
+  if (line === 'START') {
+    reply('[usb] START');
+    if (floor === 'running') reply('[game] START ignored: timer already running');
+    else if (floor === 'answering') reply('[game] START ignored: player number on screen');
+    else { floor = 'running'; reply(`[game] round ${++round} started (10000 ms)`); }
+  } else if (line === 'RESET') { floor = 'idle'; reply('[usb] RESET', '[game] reset'); } else reply('[usb] unknown command');
+}
+const newPort = () => ({
+  open: async function () {
+    this.readable = new ReadableStream({ start: (c) => { wire = c; } });
+    this.writable = new WritableStream({ write(chunk, c) {
+      const text = new TextDecoder().decode(chunk); sent.push(text.trim());
+      if (!commands) return new Promise((_, no) => { c.signal.addEventListener('abort', () => no(new Error('aborted'))); });
+      if (!text.endsWith('\n')) errs.push('a line without its end');
+      obey(text.trim());
+    } });
+  },
+  close: async function () { if (this.readable.locked || this.writable.locked) errs.push('closed while in use'); closed++; },
+});
 Object.defineProperty(navigator, 'serial', { value: { requestPort: async () => { known = [newPort()]; return known[0]; }, getPorts: async () => known, addEventListener: (_, f) => { plugged = f; } } });
 const say = async (...lines) => { for (const l of lines) wire.enqueue(new TextEncoder().encode(`${l}\r\n`)); await wait(); };
 
@@ -53,13 +75,14 @@ addEventListener('load', async () => {
     fill(['', '', '', '']); ok(view === 'setup' && F().seats[0] === 'Снусмумрик', 'nobody');
     fill(['Снусмумрик', ' Малышка  Мю', 'Муми-тролль', 'Снифф']); ok(F()?.seats[1] === 'Малышка Мю' && view === 'fight', 'fight starts');
     // what the firmware of today cannot do is visible and marked
-    ok(text('.answers .start').includes('🔧') && text('.needs').includes('прошивку'), 'START marked');
-    press('.answers .start'); ok(text('#toast').includes('START отсюда пока не поддерживается') && !F().log.length, 'START explains'); key('KeyS'); key('Enter'); ok(!F().log.length, 'keys too');
+    ok(text('.answers .start').includes('🔧') && text('.needs').includes('новой прошивкой'), 'START marked');
+    press('.answers .start'); ok(text('#toast').includes('База не подключена') && !F().log.length, 'START explains'); key('KeyS'); key('Enter'); ok(!F().log.length, 'keys too');
     // the base
     ok(text('#links').includes('База не подключена'), 'not connected'); click('#base-btn'); await wait(); ok(text('#links').includes('База подключена'), 'connected');
+    press('.answers .start'); ok(text('#toast').includes('Эта прошивка базы не принимает START') && text('.needs').includes('перепрошейте') && !F().log.length, 'old firmware explains');
     await say('=== Quiz base ===', '[game] reset', '[game] round 1 started (8000 ms)');
     ok(app.base.state === 'running' && text('#clock') === '8', `clock ${text('#clock')}`); ok(text('.answers .stop').includes('🔧'), 'reset of the timer marked');
-    key('KeyR'); ok(app.base.state === 'running' && text('#toast').includes('Сброс отсюда пока не поддерживается'), 'no pretend reset');
+    key('KeyR'); ok(app.base.state === 'running' && text('#toast').includes('не принимает сброс') && sent.every((x) => x === 'HELLO'), `no pretend reset ${sent}`);
     await say('[game] player 2 pressed first (reaction 700 ms)', '[lamp] P2 colour');
     ok(target()?.seat === 1 && text('.who') === 'P2Малышка Мю' && text('.note').includes('0,70'), 'press'); ok(document.querySelectorAll('.lag .todo').length === 3, 'lag marked on the others');
     ok(!text('.answers .reset').includes('🔧'), 'reset of a press works');
@@ -75,7 +98,7 @@ addEventListener('load', async () => {
     await say('[game] reset', '[game] player 3 FALSE START'); key('KeyR'); ok(!target() && score() === '20,10,0,0', 'stray');
     // the cable is out in the middle of the timer, then back
     await say('[game] reset', '[game] round 5 started (10000 ms)'); wire.error(new Error('gone')); await wait();
-    ok(text('#links').includes('пропала') && app.base.state === 'idle', 'lost'); press('.seat[data-seat="2"]'); ok(target()?.seat === 2, 'by hand'); key('Equal'); ok(score() === '20,10,40,0', 'marked by hand');
+    ok(text('#links').includes('пропала') && app.base.state === 'idle' && closed === 1, 'lost'); press('.seat[data-seat="2"]'); ok(target()?.seat === 2, 'by hand'); key('Equal'); ok(score() === '20,10,40,0', 'marked by hand');
     plugged(); await wait(400); ok(text('#links').includes('База подключена'), 'connected again by itself'); await say('[game] round 6 started (10000 ms)', '[game] player 1 pressed first (reaction 900 ms)'); ok(target()?.seat === 0, 'works again');
     // reload
     const was = [score(), F().q, F().log.length, nextId, target().id].join(); T = { fights: [], sheet: null }; current = 0; nextId = 1; restore(); render();
@@ -102,6 +125,20 @@ addEventListener('load', async () => {
     // a new fight before the end of this one: the old one is kept
     click('[data-act=edit]'); click('[data-act=another]'); ok(text('h1') === 'Новый бой' && F().status === 'done' && form().n.value === '3', 'ended early'); click('[data-act=cancel]'); ok(view === 'fight' && score() === '10,0,0,0', 'back to it');
     click('[data-act=view][data-v=setup]'); form().requestSubmit(); ok(T.fights.length === 3 && F().n === 3, 'third fight');
+    // firmware that takes commands: found out by itself after connecting
+    wire.error(new Error('gone')); await wait(); commands = true; sent = []; plugged(); await wait(400);
+    ok(sent.join() === 'HELLO' && !text('.answers').includes('🔧') && !document.querySelector('.needs'), `marks are gone ${sent}`);
+    const q = () => VALUES[F().q % 5], buzz = async (n) => { floor = 'answering'; await say(`[game] player ${n} pressed first (reaction 400 ms)`); };
+    press('.answers .start'); await wait(); ok(app.base.state === 'running' && text('.answers .stop').includes('Сбросить') && text('#clock') === '10', 'START starts');
+    key('KeyR'); await wait(); ok(app.base.state === 'idle' && floor === 'idle' && q() === 10 && text('.answers .start'), 'reset stops the timer');
+    key('KeyS'); await wait(); await buzz(2); key('Equal'); ok(score() === '0,10,0,0' && q() === 20, 'right');
+    // the number is still on the base's screen: START has to clear it first
+    sent = []; key('KeyS'); await wait(); ok(sent.join() === 'RESET,START' && app.base.state === 'running', `next question at once ${sent}`);
+    await buzz(3); key('KeyR'); await wait(); ok(!target() && floor === 'idle' && score() === '0,10,0,0' && q() === 20, 'a stray press is cleared on the base too');
+    floor = 'running'; await say('[game] round 90 started (10000 ms)'); ok(app.base.state === 'running', 'the master console still works');
+    sent = []; await say('=== Quiz base ==='); ok(sent.join() === 'HELLO', 'asks again after a restart'); floor = 'idle';
+    // the old one again: the marks come back
+    wire.error(new Error('gone')); await wait(); ok(text('.answers .start').includes('🔧'), 'marked without a cable'); commands = false; plugged(); await wait(400); ok(text('.answers .start').includes('🔧'), 'marked with old firmware');
     document.title = 'done';
   } catch (e) { errs.push(e.stack); }
   document.body.insertAdjacentHTML('beforeend', `<pre>RESULT live ${errs.length ? errs.slice(0, 12).join(' ;; ') : 'ok'} | </pre>`);

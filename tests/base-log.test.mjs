@@ -25,5 +25,6 @@ test('events of a round', () => {
   assert.equal(read('[game] time up display over').type, 'over');
   assert.equal(read('[game] reset').auto, true);
   assert.equal(read('[game] START ignored: timer already running').type, 'ignored');
+  for (const l of ['[usb] START', '[usb] RESET', '[usb] unknown command']) assert.deepEqual(read(l), { type: 'commands' });
   assert.deepEqual(read('[game] player 1 was first by 120 ms (handicap)'), { type: 'handicap', player: 1, ms: 120 });
 });

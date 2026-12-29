@@ -374,20 +374,23 @@ const hits = [-1e9, -1e9, -1e9, -1e9];
 const app = {
   lastBuzz: null, lastSeat: null, target: (f) => target(f), setMark: (...a) => { setMark(...a); render(); }, changed: () => render(),
 };
-// Follows the real base by the lines of its log. The firmware of today does not report presses
-// after the first one and takes no commands; what needs that is shown with the 🔧 mark.
+// Follows the real base by the lines of its log. The base does not report presses
+// after the first one, and older firmware takes no commands; what needs that is shown with the 🔧 mark.
 class LiveBase {
   can = { commands: false, late: false };
   constructor(emit) { this.emit = emit; this.limit = TIMER_MS; this.set('idle'); }
   set(state) { this.state = state; this.since = performance.now(); }
   get left() { return Math.max(0, this.limit - (performance.now() - this.since)); }
-  start() {}
-  reset() {}
+  send() {}  // writes a line to the base; base.js sets it while the cable is in
+  // The answer comes back as a line of the log, like after a button of the master console.
+  start() { if (this.can.commands) this.send('START'); }
+  reset() { if (this.can.commands) this.send('RESET'); }
   tick() {}
   // A press entered by hand: the card was clicked, for instance when the cable is out.
   press(seat) { this.emit({ type: 'buzz', seat, ms: null, byHand: true }); }
   on(e) {  // an event from base-log.js
-    if (e.type === 'start') { this.limit = e.ms; this.set('running'); this.emit({ type: 'start' }); }
+    if (e.type === 'commands') { if (!this.can.commands) { this.can.commands = true; render(); } }
+    else if (e.type === 'start') { this.limit = e.ms; this.set('running'); this.emit({ type: 'start' }); }
     else if (e.type === 'buzz') { this.set('answering'); this.emit({ type: 'buzz', seat: e.player - 1, ms: e.ms }); }
     else if (e.type === 'timeout') { this.set('timeout'); this.emit({ type: 'timeout' }); }
     // The base clears its screen by itself after 5 s: the player still waits for a mark.
@@ -395,8 +398,10 @@ class LiveBase {
   }
 }
 const NEEDS = 'нужна новая прошивка базы';
-const REMOTE_ONLY = `<p class="needs"><b>🔧 START и «Сбросить» пока нажимайте на пульте ведущего.</b>
-  Чтобы работали здесь: научить прошивку базы принимать эти команды по USB и перепрошить базу.</p>`;
+const remoteOnly = () => `<p class="needs"><b>🔧 START и «Сбросить» пока нажимайте на пульте ведущего.</b>
+  ${app.link?.connected ? 'Чтобы работали здесь, перепрошейте базу: эта прошивка не принимает команды по USB.' : 'Здесь они заработают, когда подключите базу с новой прошивкой.'}</p>`;
+const refuse = (what, button) => toast(app.link?.connected ? `Эта прошивка базы не принимает ${what} отсюда. Нажмите ${button} на пульте ведущего.`
+  : `База не подключена. Подключите её или нажмите ${button} на пульте ведущего.`);
 const locked = (name) => !app.base.can.commands && (name === 'start' || name === 'stop');
 
 app.base = new (SIM ? Base : LiveBase)((e) => {
@@ -431,7 +436,7 @@ function check() {
 const ACTIONS = {
   view: (d) => { view = d.v; editing = false; },
   start: () => {
-    if (locked('start')) return toast('START отсюда пока не поддерживается. Нажмите его на пульте ведущего.');
+    if (locked('start')) return refuse('START', 'START');
     if (app.base.state === 'answering' && !target()) app.base.reset();  // the number is still shown, but it is dealt with
     app.base.start();
   },
@@ -444,7 +449,7 @@ const ACTIONS = {
       const earlier = before(f, a);
       addMove({ type: 'drop', id: a.id });
       picked = earlier?.id ?? null;  // back to the one who was interrupted
-    } else if (locked('stop') && app.base.state === 'running') return toast('Сброс отсюда пока не поддерживается. Нажмите RESET на пульте ведущего.');
+    } else if (locked('stop') && app.base.state === 'running') return refuse('сброс', 'RESET');
     app.base.reset();
   },
   buzz: (d) => { app.base.press(+d.seat); },
@@ -570,7 +575,7 @@ const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"
 const isChosen = (key, f) => CHOICES[mode(f)][choice] === key && !onQuestion;
 function bigButton(key, f, text, kbds, attrs) {
   const off = locked(key), chosen = isChosen(key, f) && !off;
-  // Not available with the firmware of today: marked, can be pressed, and a toast says so.
+  // Not available without a base that takes commands: marked, can be pressed, and a toast says so.
   if (off) return `<button class="${key} todo" ${attrs.replace(/ data-tip="[^"]*"/, '')} data-fast><b>${icon(key)}${text}</b><span><kbd>${kbds[0]}</kbd> 🔧 с пульта</span></button>`;
   return `<button class="${key} ${chosen ? 'chosen' : ''}" ${attrs} data-fast ${allowed(key, f) ? '' : 'disabled'}><b>${icon(key)}${text}</b>
     <span>${kbds.map((k) => `<kbd>${k}</kbd>`).join(' ')}${chosen ? ' <kbd class="enter">Enter</kbd> <kbd class="enter">Пробел</kbd>' : ''}</span></button>`;
@@ -582,7 +587,7 @@ function answersHtml(f) {
     ${bigButton('ok', f, `Верно +${value}`, ['1', '+'], 'data-act="mark" data-r="ok"')}
     ${bigButton('no', f, `Неверно −${value}`, ['2', '−'], 'data-act="mark" data-r="no"')}
     ${bigButton('reset', f, 'Ой', ['3'], 'data-act="reset" data-tip="Это был не ответ. Нажатие не считается, вопрос останется тем же."')}
-    ${bigButton('maybe', f, 'Пока минус', ['4', 'M'], 'data-act="mark" data-r="maybe" data-tip="Ведущий не уверен. Пока считается минусом, решение можно принять позже: напоминание останется наверху."')}</div>${locked('start') ? REMOTE_ONLY : ''}`;
+    ${bigButton('maybe', f, 'Пока минус', ['4', 'M'], 'data-act="mark" data-r="maybe" data-tip="Ведущий не уверен. Пока считается минусом, решение можно принять позже: напоминание останется наверху."')}</div>${locked('start') ? remoteOnly() : ''}`;
 }
 // Beside the name: the way out when the same player answers twice.
 function barButton(f) {

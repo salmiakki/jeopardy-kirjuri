@@ -21,6 +21,8 @@ const RULES = [
   // The base prints "reset" right after these two; that one is not the host's decision.
   [/\[game\] (?:answer|time up) display over/, () => ({ type: 'over' })],
   [/\[game\] reset/, () => ({ type: 'reset' })],
+  // The reply to any line sent to the base, even an unknown one. Older firmware reads nothing and stays silent.
+  [/\[usb\] /, () => ({ type: 'commands' })],
   [/\[game\] START ignored/, () => ({ type: 'ignored' })],
   [/\[consoles\] id (\d+) LOW BATTERY \((\d+) mV\)/, (m) => ({ type: 'battery', id: +m[1], mv: +m[2] })],
 ];

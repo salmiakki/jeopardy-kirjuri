@@ -4,7 +4,7 @@ import { BaseLog, LineSplitter } from './src/base-log.js';
 
 const ESPRESSIF = 0x303a;  // USB vendor id of the base
 const RAW = 'kirjuri-raw', RAW_LINES = 4000;
-let port = null, reader = null, wanted = true;
+let port = null, reader = null, writer = null, wanted = true;
 let raw = [];
 try { raw = JSON.parse(localStorage.getItem(RAW)) || []; } catch { /* start a new one */ }
 
@@ -16,6 +16,24 @@ function keep(line) {
     rawTimer = null;
     try { localStorage.setItem(RAW, JSON.stringify(raw)); } catch { /* the fights matter more */ }
   }, 1000);
+}
+
+// Asks whether the firmware takes commands: it answers every line, an unknown one changes nothing.
+// Firmware that reads nothing leaves the lines in its small buffer, so no other line is sent before the answer.
+const ask = () => app.base.send('HELLO');
+function plug() {
+  writer = port.writable.getWriter();
+  const encoder = new TextEncoder();
+  // Not awaited: a base that does not read may never take the line.
+  app.base.send = (line) => { writer.write(encoder.encode(`${line}\n`)).catch(() => {}); };
+  ask();
+}
+async function unplug() {
+  app.base.send = () => {};
+  app.base.can.commands = false;
+  try { await writer.abort(); } catch { /* the cable is already out */ }
+  try { writer.releaseLock(); } catch { /* same */ }
+  writer = null;
 }
 
 function show(colour, text, connected = false) {
@@ -38,6 +56,7 @@ async function open(chosen) {
   show('--ok', 'База подключена', true);
   const text = new TextDecoder(), split = new LineSplitter(), log = new BaseLog();
   let lost = false;
+  plug();
   try {
     reader = port.readable.getReader();
     for (;;) {
@@ -46,6 +65,7 @@ async function open(chosen) {
       for (const line of split.push(text.decode(value, { stream: true }))) {
         keep(line);
         const e = log.read(line);
+        if (e?.type === 'boot') ask();  // a line sent before the restart is gone
         if (e) app.base.on(e);
       }
     }
@@ -53,6 +73,7 @@ async function open(chosen) {
     lost = true;
     keep(`-- lost: ${e.message}`);
   }
+  await unplug();
   try { reader?.releaseLock(); await port.close(); } catch { /* the cable is already out */ }
   port = reader = null;
   app.base.set('idle');  // the timer on the screen would never end

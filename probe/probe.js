@@ -9,7 +9,7 @@ const TEXT = {
   boot: () => 'база запустилась', start: (e) => `START, отсчёт ${e.ms / 1000} с`,
   buzz: (e) => `нажал игрок ${e.player}${e.ms === null ? ', без отсчёта' : `, ${e.ms} мс`}`,
   handicap: (e) => `игрок ${e.player} был раньше на ${e.ms} мс`, timeout: () => 'время вышло', over: () => 'номер убран',
-  reset: (e) => (e.auto ? 'сброс сам' : 'сброс'), ignored: () => 'START не подействовал', battery: (e) => `садится батарея, id ${e.id}`,
+  reset: (e) => (e.auto ? 'сброс сам' : 'сброс'), ignored: () => 'START не подействовал', commands: () => 'база принимает команды', battery: (e) => `садится батарея, id ${e.id}`,
 };
 
 function add(line, meaning = '') {
