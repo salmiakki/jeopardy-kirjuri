@@ -16,8 +16,10 @@ function toPack(name, lines) {
   const author = (t, n) => { const a = lines.slice(t.at + 1, t.q[0].i).map((l) => l.text.normalize('NFC').match(/^\s*Автор(?:ы)?:\s*(.+?)\.?\s*$/)).find(Boolean); const by = a?.[1] || last(n)?.author; return by && !/Автор/.test(t.title) ? ` (${by.replace(/[.\s]+$/, '')})` : ''; };
   // What the editors say about the whole theme, for the host.
   const about = (t) => lines.slice(t.at + 1, t.q[0].i).map((l) => l.text.normalize('NFC').trim()).filter((s) => s && !/^Автор(ы)?:/.test(s)).reduce((x, y) => (x ? join([x, y]) : y), '').slice(0, 600);
+  // More questions of the same value: spare ones, only in the list of all themes.
+  const spare = (t, n) => questions.filter((x) => x.t === n && !spans[n].includes(x)).map((x) => [x.v, list([x])[0]]);
   const list = (row) => row.map((x) => (x ? Object.assign([x.question || '—', x.answer || 'не нашёлся, смотрите исходник', x.also || '', x.comment || '', x.host || '', x.form || '', x.reject || '', x.source || '', lines.slice(x.from, x.to).some((l) => l.pic), x.author && last(x.t) !== x ? x.author : ''], { found: Boolean(x.question && x.answer) }) : ['Вопрос не нашёлся, смотрите исходник', '—', '', '', '']));
-  return { pack: { name, themes: themes.map((t, n) => [title(t.title && lines[t.at] ? clean(lines[t.at].text) : t.title) + author(t, n), list(spans[n]), about(t)]) }, spans, heads: themes.map((t) => t.at) };
+  return { pack: { name, themes: themes.map((t, n) => [title(t.title && lines[t.at] ? clean(lines[t.at].text) : t.title) + author(t, n), list(spans[n]), about(t), spare(t, n)]) }, spans, heads: themes.map((t) => t.at) };
 }
 
 function viewer(pages, lines, found, extra) {

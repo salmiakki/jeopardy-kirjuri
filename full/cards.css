@@ -17,7 +17,7 @@
 /* Hidden until somebody presses; pointing at the place shows it. Nothing moves. */
 #text :is(.ans b, .more > :last-child) { transition: color .15s, opacity .26s, filter .26s; }
 [data-hide=all] #text > .stack .reply:not(:hover) :is(.ans b, .more > :last-child), [data-hide]:not([data-hide=no]) #text .q:not(.open) .reply:not(:hover) :is(.ans b, .more > :last-child) { visibility: hidden; opacity: 0; filter: blur(6px); transition: opacity .2s, filter .2s, visibility 0s .2s; }
-.fake { position: absolute; visibility: hidden; opacity: 0; font-style: normal; white-space: nowrap; filter: blur(1px); user-select: none; pointer-events: none; transition: opacity .2s, filter .26s, visibility 0s .26s; } .ans .fake { font-weight: 600; }
+.fake { position: absolute; visibility: hidden; opacity: 0; font-style: normal; white-space: nowrap; filter: blur(1px); user-select: none; pointer-events: none; transition: opacity .2s, filter .26s, visibility 0s .26s; } .ans .fake { font-weight: 600; } .list .fake { display: none; }
 [data-hide=all] .text > .stack .reply:not(:hover) .fake, [data-hide]:not([data-hide=no]) .q:not(.open) .reply:not(:hover) .fake { visibility: visible; opacity: .75; filter: blur(5px); transition: opacity .2s, filter .2s; }
 [data-hide=all].both .original { background: #2a2c2f; cursor: pointer; } .original > * { transition: opacity .26s; }
 /* The document closes at once: it is already moving to the next question. */
@@ -32,7 +32,7 @@ body { --small: calc(var(--size) * .89); }
 .pane .text :is(.reply .l, .reply .more, .form, .host, .about, .prev > p, .q .more) { font-size: var(--small); line-height: 1.4; }
 #text .reply .l, #text .reply .l * { color: #7d7c78; }
 /* What has to be named: under the question, above the line, never hidden */
-.text .form { margin-top: .3em; color: var(--muted); } .text .form .l { color: #7d7c78; }
+.text .form, .list .form { margin-top: .3em; color: var(--muted); } .text .form .l, .list .form .l { color: #7d7c78; }
 .stack .big .form { position: relative; } .stack .big .form .l { position: absolute; left: calc(var(--col) * -1); } .stack .big .form .long { display: none; }
 /* The space after a label is a real one: it is selected and copied with the text */
 .pane .stack .l, .was .l { white-space: pre; }

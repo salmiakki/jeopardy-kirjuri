@@ -5,7 +5,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 let PACK = { name: '', themes: [] };  // the opened one; pack-parse.mjs says what is in it
 const $ = (s) => document.querySelector(s), frame = $('#fight'), text = $('#text'), VALUES = [10, 20, 30, 40, 50];
 const inApp = (code) => frame.contentWindow.eval(code);
-let chosen = 'theme', mode = 'both', sizePx = 18, q = 0, drawn = '';
+let chosen = 'theme', mode = 'both', listed = false, sizePx = 18, q = 0, drawn = '';
 // Which theme of the pack is played as which theme of the fight.
 const played = [];
 const opened = new Set(), begun = new Set(), homes = new Map();  // questions of the pack whose answer is open; those the time was started on; the question each press was made on
@@ -44,6 +44,21 @@ function oneHtml(t, i) {
   return `<div class="stack"><div class="big"><span class="v">${VALUES[i]}</span>${i === 0 && PACK.themes[t][2] ? `<p class="about">${esc(PACK.themes[t][2])}</p>` : ''}${p.host}<p>${p.ask}</p>${p.form}</div><div class="reply">${p.ans}${p.more}</div></div>`;
 }
 
+// Every theme of the file. A theme opens on the spot to be read; the fight does not notice.
+let listOf = null;
+function drawList() {
+  const el = $('#list'), key = PACK;
+  if (listOf !== key) {
+    listOf = key;
+    el.innerHTML = PACK.themes.map(([full, list], t) => { const { name, note } = titleParts(full);
+      return `<details data-list="${t}"><summary><b>${placeIn(t)}.</b><span class="t">${esc(name)}</span><span class="by">${esc(note)}</span><span class="in"></span></summary>${PACK.themes[t][2] ? `<p class="about">${esc(PACK.themes[t][2])}</p>` : ''}${[...list.map((x, i) => [VALUES[i], x]), ...(PACK.themes[t][3] || []).map(([v, x]) => [v, x, true])].map(([v, x, extra]) => { const p = parts(x);
+        return `<div class="row"><b>${v}</b><div>${extra ? '<p class="host">Запасной</p>' : ''}${p.host}<p>${p.ask}</p>${p.form}${p.ans}${p.more}</div></div>`; }).join('')}</details>`; }).join('');
+    el.scrollTop = 0;
+  }
+  const here = Math.floor(q / 5);
+  for (const x of el.querySelectorAll('details')) { const at = played.indexOf(+x.dataset.list); x.classList.toggle('cur', at >= 0 && at === here); x.querySelector('.in').textContent = at < 0 ? '' : at === here ? 'играем' : `в бою ${at + 1}`; }
+}
+
 function show() {
   const t = themeOf(q), i = q % 5;
   // The made-up pack has no file, so there is only its text.
@@ -54,7 +69,8 @@ function show() {
   document.body.className = `${chosen} ${now_}${empty ? ' empty' : ''}${document.body.classList.contains('dropping') ? ' dropping' : ''}`;
   document.body.style.setProperty('--size', `${sizePx}px`);
   $('#only').checked = chosen === 'one';
-  $('#only').disabled = now_ === 'source';  // no text to change there
+  $('#hide').disabled = listed;
+  $('#only').disabled = listed || now_ === 'source';  // no text to change there
   const here = Math.floor(q / 5);
   $('#tabs').innerHTML = played.map((n, at) => `<button data-theme="${at}" title="${esc(PACK.themes[n][0])}${placeIn(n) === at + 1 ? '' : `, в файле ${placeIn(n)}-я`}" class="${at < here ? 'past' : ''}" aria-current="${at === here}"><b>${at + 1}.</b><span>${esc(brief(PACK.themes[n][0]))}</span></button>`).join('');
   $('#name').textContent = $('#name').title = PACK.name;
@@ -62,9 +78,13 @@ function show() {
   const known = t !== null && PACK.themes[t];
   $('#title').innerHTML = known ? titleHtml(PACK.themes[t][0], Math.floor(q / 5) + 1, placeIn(t)) : '';
   $('#tabs').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  $('#original').hidden = now_ === 'parsed';
-  $('#hgrip').hidden = now_ !== 'both';
-  text.hidden = now_ === 'source';
+  $('#total').textContent = PACK.themes.length;
+  $('#all').ariaPressed = listed;
+  $('#list').hidden = !listed;
+  $('#original').hidden = listed || now_ === 'parsed';
+  $('#hgrip').hidden = listed || now_ !== 'both';
+  text.hidden = listed || now_ === 'source';
+  if (listed) { drawList(); drawn = 'list'; return; }
   if (now_ !== 'parsed') original.place(t, i);
   if (now_ === 'source') { drawn = 'original'; return fitWas(); }
   if (!PACK.themes.length) { text.innerHTML = '<h2>Темы не нашлись</h2><p>Читайте по исходнику.</p>'; drawn = 'none'; return; }
@@ -174,6 +194,7 @@ const SHOWN = "zeroOn(F()) || typeof firstHalf === 'function' && firstHalf(F()) 
 function follow() {
   let n;
   try { n = inApp(SHOWN); takeMadeUp(); share_(); } catch { return; }  // still loading
+  if (n !== q) listed = false;  // the game went on: back to the question
   if (n !== q) {
     // Finished in the game, not left with the arrows: its answer and comment are still to be read out.
     was = n === q + 1 && inApp("F().log.at(-1)?.type") !== 'goto' ? q : null;
@@ -217,10 +238,11 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button, .q');
   if (!b) return;
   const d = b.dataset;
-  if (d.mode) { mode = d.mode; drawn = ''; original?.forget(); show(); original?.layout(); show(); }
+  if ('all' in d) { listed = !listed; original?.forget(); show(); original?.layout(); show(); }
+  else if (d.mode) { listed = false; mode = d.mode; drawn = ''; original?.forget(); show(); original?.layout(); show(); }
   else if (d.size && mode === 'source' && original) original.zoom(d.size);
   else if (d.size) { sizePx = Math.min(30, Math.max(14, sizePx + 2 * d.size)); show(); }
-  else if (d.theme) { drawn = ''; original?.forget(); goTo(+d.theme * 5); }
+  else if (d.theme) { listed = false; drawn = ''; original?.forget(); goTo(+d.theme * 5); }
   else if (d.i && !String(getSelection())) { const at = played.indexOf(+d.t); if (at >= 0) goTo(at * 5 + +d.i); }
   if (b.tagName === 'BUTTON') b.blur();
 });
