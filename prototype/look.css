@@ -33,6 +33,8 @@ body:has(.c:focus, button:focus-visible) .answers .chosen kbd { background: #171
 .floor.p { background: color-mix(in oklab, var(--pc) 24%, #1e1f21); color: var(--text); }
 .what .who { font-size: 40px; font-weight: 600; } .floor.p .who { color: color-mix(in oklab, var(--pc) 72%, #fff); } .floor:not(.p):not(.running) .who { font-weight: 500; color: var(--muted); }
 .where b { font-size: 38px; font-weight: 600; }
+/* the theme above, the value and its keys on one line, in every window */
+.where span { width: auto; min-width: 82px; } .where b { display: block; }
 .seats { gap: 12px; margin-bottom: 18px; } .seat { background: none; border: 0; border-bottom: 3px solid color-mix(in oklab, var(--pc) 45%, #1e1f21); border-radius: 0; padding: 4px 4px 8px; }
 .seat.on { background: none; box-shadow: none; border-color: var(--pc); } .seat .n { color: var(--pc); font-weight: 600; font-size: 17px; } .seat .s { font-size: 32px; font-weight: 600; }
 .plus, .minus { color: var(--muted); }
@@ -57,7 +59,7 @@ body:has(.c:focus, button:focus-visible) .answers .chosen kbd { background: #171
 
 /* Room for all four hints; the width is the same whether it is chosen or not, so nothing jumps. */
 .answers { grid-template-columns: 1fr 1fr 1fr 206px; } .answers .empty { border-radius: 9px; background: #232426; } .answers button span { flex-wrap: nowrap; }
-.where { border-radius: 8px; padding: 4px; } .where span kbd { margin: 5px 2px 0; } .where.picking { box-shadow: 0 0 0 2px var(--text); } .where.picking button { visibility: visible; }
+.where { border-radius: 8px; padding: 4px; } .where span kbd { margin: 0 0 0 5px; vertical-align: 6px; } .where.picking button { visibility: visible; }
 
 /* The chosen button is lighter, not glaring: it moves around all evening. */
 .answers .chosen, .answers .prev.chosen, .answers .next.chosen { background: linear-gradient(#6b6e74, #5d6066); color: #fff; }
@@ -306,6 +308,36 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 @media (max-width: 1290px) { .top:has(.doubt) .links .auto-next { display: none; } } @media (max-width: 1100px) { #fhead .quiet > span { display: none; } #fhead .quiet .icon { margin-right: 6px; } }
 @media (max-width: 1100px) { .top:has(.doubt) .links .voice { display: none; } }
 .protocol sub { font-size: .72em; line-height: 0; vertical-align: -.28em; margin-left: 1px; }
+/* Wide enough for all five values of the theme: the mark moves along them. */
+.tape { display: none; }
+@media (min-width: 1300px), (min-width: 1200px) and (max-height: 900px) {  /* the name is larger in a tall window */
+  .where b { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }  /* still read aloud by a screen reader */
+  .where .tape { --w: 46px; --h: 40px; position: relative; display: grid; grid-template-columns: repeat(5, var(--w)); align-items: center; height: var(--h); font-size: 20px; line-height: 1; font-style: normal; font-variant-numeric: tabular-nums; }
+  .tape i { position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: 8px; background: #e6e3da; transform: translateX(calc(var(--at) * var(--w))); transition: transform .5s cubic-bezier(.3,1.25,.5,1); }
+  .tape u { position: relative; text-decoration: none; font-weight: 500; color: #8d8b84; transition: color .35s, font-size .35s; } .tape .now { font-size: 29px; font-weight: 600; color: #1e1f21; }
+}
+@media (min-width: 1200px) and (max-height: 900px) { .where .tape { --w: 42px; --h: 32px; font-size: 17px; } .tape .now { font-size: 23px; } }
+@media (prefers-reduced-motion: reduce) { .tape i, .tape u { transition: none !important; } }
+/* The theme on its own line, under it the arrows and the value. The timer, the name and the late ones are in the middle of the whole panel. */
+.floor:has(.where) { --row: 56px; display: grid; grid-template: auto minmax(var(--row), auto) / auto minmax(0, max-content) auto minmax(auto, 1fr); align-content: center; align-items: center; row-gap: 0; }
+.floor > .theme { grid-area: 1 / 1 / 2 / -1; width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; line-height: 20px; padding-left: 4px; color: #c3c1b9; } .floor.p > .theme { grid-column-end: 2; }
+.floor > .where { grid-area: 2 / 1; padding-block: 0; } .floor:has(.where) > .what { grid-area: 1 / 2 / 3 / 3; } .floor:not(.p):has(.where) > .what { grid-column-end: 4; }
+.who-name, .floor:not(.p) .who { position: relative; top: -.022em; }  /* capitals and digits of this font are a little below the middle */
+.floor > .lates { grid-area: 1 / 3 / 3 / 4; } .floor > .side { grid-area: 1 / 4 / 3 / 5; justify-self: end; }
+.where span { line-height: 1; } .where b { line-height: 1.1; }
+@media (max-width: 1000px), (max-height: 900px) { .floor:has(.where) { --row: 44px; } .floor > .theme { font-size: 14px; line-height: 18px; } }
+@media (max-height: 700px) { .floor:has(.where) { --row: 40px; } .floor > .theme { line-height: 16px; } .floor > .where button { padding-block: 6px; } }
+/* Chosen with the keyboard: only the value is ringed, not the whole strip. */
+.where.picking b { border-radius: 8px; box-shadow: 0 0 0 2px var(--text); } .where.picking .tape i { box-shadow: 0 0 0 2px #26282b, 0 0 0 4px var(--text); }
+/* Only the question has a background. The timer stands out by its size. */
+.floor:has(.where) { background: none; box-shadow: none; padding: 0; min-height: 0; column-gap: 28px; isolation: isolate; }
+.floor:has(.where)::before { content: ""; grid-area: 1 / 1 / 3 / 2; align-self: stretch; z-index: -1; border-radius: 9px; background: #26282b; }
+.floor:has(.where) > .theme { margin-left: 14px; min-width: calc(100% - 14px); padding-top: 8px; } .floor:has(.where) > .where { margin: 0 14px 6px; }
+.floor.running #clock { font-size: 1.4em; font-weight: 700; }
+@media (max-width: 1000px), (max-height: 900px) { .floor:has(.where) > .theme { padding-top: 2px; } .floor:has(.where) > .where { margin-bottom: 0; } }
+@media (max-width: 1000px) { .floor:has(.where) { column-gap: 14px; } .floor:has(.where) > .theme { margin-left: 8px; min-width: calc(100% - 8px); } .floor:has(.where) > .where { margin-inline: 8px; } }
+/* A value on the strip can be clicked */
+.tape u { align-self: stretch; display: grid; place-items: center; cursor: pointer; } .tape u:not(.now):hover { color: var(--text); } .tape .now { cursor: default; }
 /* Small in the top bar: the word under the name, and the base in two words of the same width */
 .brand { display: inline-grid; line-height: 1.1; } .proto { margin: 0; padding: 0; border: 0; font-size: 11px; line-height: 1.1; }
 .links :is(.connected, .off) { min-width: 104px; }

@@ -482,7 +482,10 @@ const ACTIONS = {
     const f = F(), by = +d.by;
     if (by > 0 && !target(f)) addMove({ type: 'next', over: null }); else setQuestion(f.q + by);
   },
-  goto: (d) => setQuestion(+d.q),
+  goto: (d) => {
+    const q = +d.q;
+    if (q !== F().q) setQuestion(q);
+  },
   cut: () => { addMove({ type: 'cut' }); toast('Вопрос снят, очки за него убраны'); },
   undo: () => {
     const u = undo.pop();
@@ -626,6 +629,7 @@ function noteFor(f, a) {
 // Who pressed after the one who answers and how much later, in the order of pressing. The place is kept while it is empty.
 const latesHtml = (a) => `<div class="lates">${(a.late || []).map((x) => `<i>P${x.seat + 1}</i><span>${esc(shortName(F(), x.seat))}</span><b>${behind(x.behind)}</b>`).join('')}</div>`;
 
+const themeName = (q) => `Тема ${Math.floor(q / 5) + 1}`;
 function floorHtml(f) {
   const bar = (cls, style, where, title, note, tools = '') => `<section class="floor ${cls}" ${style} aria-live="assertive">
     ${where}<div class="what"><b class="who">${title}</b><span class="note">${note}</span></div>${cls === 'p' ? latesHtml(target(f)) : ''}${where && barButton(f)}${tools}</section>`;
@@ -634,8 +638,11 @@ function floorHtml(f) {
       <button data-act="view" data-v="setup">Следующий бой</button><button data-act="reopen">Вернуться к правке</button></div>`);
   }
   const a = target(f), big = a && (a.id === f.fresh || a.id === picked), state = app.base.state, over = f.q >= size(f);
-  const where = (q) => `<div class="where ${mode(f)} ${onQuestion ? 'picking' : ''}"><button data-act="step" data-by="-1" ${q ? '' : 'disabled'} title="Предыдущий вопрос (Shift + ←)" aria-label="Предыдущий вопрос">${icon('prev')}</button>
-    <span>Тема ${Math.floor(q / 5) + 1}<b>${VALUES[q % 5]}</b><kbd>${onQuestion ? '←' : '↑'}</kbd>${onQuestion ? '<kbd>→</kbd>' : ''}</span><button data-act="step" data-by="1" title="Следующий вопрос (Shift + →)" aria-label="Следующий вопрос">${icon('next')}</button></div>`;
+  // The two arrows are never chosen by themselves: either the whole place is, or a big button.
+  const arrow = (key, by, title, off) => `<button tabindex="-1" data-act="step" data-by="${by}" ${off ? 'disabled' : ''} title="${title}" aria-label="${title.split(' (')[0]}">${icon(key)}</button>`;
+  const where = (q) => `<div class="theme"><i class="num"><i>${themeName(q)}</i></i></div>
+    <div class="where ${mode(f)} ${onQuestion || mode(f) === 'idle' && isChosen('next', f) ? 'picking' : ''}" data-shown="${q}">${arrow('prev', -1, 'Предыдущий вопрос (Shift + ←)', !q)}
+    <span><b><i class="num"><i>${VALUES[q % 5]}</i></i></b><em class="tape" style="--at:${q % 5}" aria-hidden="true"><i></i>${VALUES.map((v, i) => `<u class="${i === q % 5 ? 'now' : ''}" data-act="goto" data-q="${q - q % 5 + i}">${v}</u>`).join('')}</em></span>${arrow('next', 1, 'Следующий вопрос (Shift + →)')}</div>`;
   if (big) return bar('p', seatStyle(a.seat), where(a.q), `<i class="who-no">P${a.seat + 1}</i><span class="who-name">${esc(f.seats[a.seat])}</span>`, noteFor(f, a)) + answersHtml(f);
   if (over && !a) {
     return bar('', '', '', 'Вопросы закончились', '', `<div class="idle"><button class="primary" data-act="finish">Завершить бой</button>
