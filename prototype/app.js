@@ -790,9 +790,10 @@ const speechSwitch = (act, name, full, modes, now, tip, [on, off] = ['voice', 'm
 function renderTop() {
   const link = app.link?.state || ['--muted', 'База'], sheet = app.sheet?.state() || ['--muted', 'Таблица'], ready = app.sheet?.ready;
   const [shade, now, then] = THEME_MODES[themeMode];
-  part('#links', `<button class="voice shade" data-act="theme" aria-label="Тема: ${now}" data-tip="Тема: ${now}. Нажмите, чтобы стала ${then}.">${icon(shade)}</button><button class="voice auto-next" data-act="auto-next" aria-pressed="${autoNext}" data-tip="${TIPS.next[autoNext ? 1 : 0]}" aria-label="Время вышло: сразу следующий вопрос">${icon('after')}<span>Время вышло → дальше</span></button>
+  part('#links', `<button class="voice auto-next" data-act="auto-next" aria-pressed="${autoNext}" data-tip="${TIPS.next[autoNext ? 1 : 0]}" aria-label="Время вышло: сразу следующий вопрос">${icon('after')}<span>Время вышло → дальше</span></button>
     ${speechSwitch('voice', 'Имя', 'Имя вслух', Object.entries(VOICE).map(([k, v]) => [k, v[1]]), voice.mode, VOICE[voice.mode][2])}
     ${speechSwitch('score-mode', 'Счёт', 'Напоминать о счёте', Object.entries(SCORE).map(([k, v]) => [k, v.label]), scoreMode, SCORE[scoreMode].tip, ['bell', 'bell-off'])}
+    <button class="voice shade" data-act="theme" aria-label="Тема: ${now}" data-tip="Тема: ${now}. Нажмите, чтобы стала ${then}.">${icon(shade)}</button>
     ${SIM ? '<button data-act="open-link" class="fixed connected" title="База подключена" disabled>База ✓</button>' : `<button data-act="open-link" class="${app.link?.connected ? 'connected' : 'off'}" style="--c:var(${link[0]})" title="${esc(link[1])}" aria-label="${esc(link[1])}">${app.link?.connected ? 'База ✓' : 'Нет базы'}</button>`}
     <button data-act="open-link" style="--c:var(${sheet[0]})" ${ready ? '' : `data-tip="${TIPS.sheet}"`}>${ready ? esc(sheet[1]) : '<s>Таблица</s>'}</button>`);
   const on = app.link?.connected;
