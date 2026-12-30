@@ -131,6 +131,7 @@ function replay(f) {
       f.dropped.add(e.id);
       if (f.fresh === e.id) f.fresh = null;
     }
+    else if (e.type === 'tried') { if (!f.started && f.fresh === e.id) f.fresh = null; }
     else if (e.type === 'shift') q = Math.max(0, q + e.by);
     else if (e.type === 'manual') {
       if (f.marks[e.id] === 'void') continue;
@@ -358,9 +359,11 @@ const mode = (f = F()) => (target(f) ? (target(f).again ? 'again' : 'answer') : 
 function allowed(name, f = F()) {
   const m = mode(f);
   if (name === 'next') return f.q < size(f) && m === 'again';  // otherwise the question is changed with the arrows beside it
-  return name === 'start' ? m === 'idle' : name === 'stop' ? m === 'timer' : name === 'reset' ? Boolean(target(f)) : m === 'answer';
+  return name === 'start' ? m === 'idle' || onlyTried(f) : name === 'stop' ? m === 'timer' : name === 'reset' ? Boolean(target(f)) : m === 'answer';
 }
-const usual = (f) => ({ answer: 0, again: 1, timer: 0, idle: 1 }[mode(f)]);
+// Pressed before the fight, and the base has been reset since: most likely somebody only tried the button.
+const onlyTried = (f) => !f.started && Boolean(target(f)) && !f.fresh && !picked;
+const usual = (f) => ({ answer: onlyTried(f) ? 2 : 0, again: 1, timer: 0, idle: 1 }[mode(f)]);
 function moveChoice(step) {
   const names = CHOICES[mode()];
   let i = choice + step;
@@ -420,6 +423,10 @@ const locked = (name) => !app.base.can.commands && (name === 'start' || name ===
 
 app.base = new (SIM ? Base : LiveBase)((e) => {
   const f = F();
+  // Before the fight people try their buttons, and the host resets the base at once, earlier than it does by itself.
+  // The player is not shown as answering any more, but the press can still be marked.
+  if (e.type === 'buzz') app.buzzAt = SIM ? clock : performance.now();
+  if (e.type === 'reset' && f && !f.started && f.fresh && (SIM ? clock : performance.now()) - app.buzzAt < 4900) { f.log.push({ type: 'tried', id: f.fresh }); replay(f); }
   if (e.type === 'buzz') app.lastBuzz = null;  // stays so if the fight is over and the press is not recorded
   if (e.type === 'buzz' || e.type === 'late') hits[e.seat] = performance.now();
   if (f && f.status !== 'done' && f.q < size(f) && e.type !== 'reset' && !(e.seat !== undefined && !f.seats[e.seat])) {
@@ -877,7 +884,7 @@ function renderFight() {
   const f = F();
   if (!$('#floor')) setMain(`<div class="head" id="fhead"></div>
     <div id="floor"></div><div class="seats" id="seats"></div><div id="board"></div><div id="stats"></div><section class="log" id="log"></section>`);
-  const now = target(f), id = now ? `${now.id} ${now.again}` : `${mode(f)} ${f.q}`;
+  const now = target(f), id = now ? `${now.id} ${now.again} ${onlyTried(f)}` : `${mode(f)} ${f.q}`;
   if (now?.id !== lastTarget || f.q >= size(f) && !now) onQuestion = false;  // somebody has just pressed
   lastTarget = now?.id;
   if (id !== targetId) {
