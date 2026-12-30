@@ -95,7 +95,7 @@ button[data-tip]:disabled { opacity: 1; color: #74736e; } button[data-tip]:disab
 .icon { width: 1.05em; height: 1.05em; flex: none; vertical-align: -.17em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .answers b { display: inline-flex; align-items: center; gap: 10px; } #fhead .icon, .doubt .icon { margin-right: 8px; } .where .icon { display: block; width: 18px; height: 18px; }
 .answers button { --tone: #5b5e64; background: linear-gradient(color-mix(in oklab, var(--tone) 46%, #303236), color-mix(in oklab, var(--tone) 34%, #2b2d30)); color: #eceae4; }
-.answers :is(.ok, .start) { --tone: var(--good); } .answers .no { --tone: var(--bad); } .answers .maybe { --tone: #b0605c; } .answers :is(.prev, .next) { color: #cfcdc6; }
+.answers :is(.ok, .start) { --tone: var(--good); } .answers .no { --tone: var(--bad); } .answers :is(.prev, .next) { color: #cfcdc6; }
 .answers .chosen, .answers .prev.chosen, .answers .next.chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 92%, #fff), color-mix(in oklab, var(--tone) 92%, #000)); color: #fff;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 0 0 2px #1e1f21, 0 0 0 4px #dedcd6, 0 6px 9px rgb(0 0 0 / .28); }
 body:has(.c:focus, button:focus-visible) .answers .chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 46%, #303236), color-mix(in oklab, var(--tone) 34%, #2b2d30)); }
@@ -169,7 +169,6 @@ summary.line:hover, details[open] > .line { background: #292b2e; } .at { width: 
 .floor:has(.side) { padding-left: 14px; } .where.idle button:not(:disabled) { background: linear-gradient(#484a4f, #3a3c40); color: var(--text); }
 .top button:focus-visible { outline: 2px solid #e6e3da; outline-offset: 2px; border-radius: 8px; }
 .answers .no:not(:disabled), .answers .no.chosen, body:has(.c:focus, button:focus-visible) .answers .no.chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 54%, #303236), color-mix(in oklab, var(--tone) 44%, #2b2d30)); }
-.answers .maybe:not(:disabled), .answers .maybe.chosen, body:has(.c:focus, button:focus-visible) .answers .maybe.chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 50%, #303236), color-mix(in oklab, var(--tone) 40%, #2b2d30)); }
 /* Not working yet: struck through, the tip says what it will do */
 .links s { color: var(--muted); } .links [data-tip] { position: relative; } .links [data-tip]::after { left: auto; right: 0; }
 .floor:has(.side) { padding-left: 24px; }
@@ -185,14 +184,10 @@ summary.line:hover, details[open] > .line { background: #292b2e; } .at { width: 
 /* Brighter blue and red */
 .answers .ok:not(:disabled), .answers .ok.chosen, body:has(.c:focus, button:focus-visible) .answers .ok.chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 88%, #303236), color-mix(in oklab, var(--tone) 74%, #2b2d30)); }
 .answers .no:not(:disabled), .answers .no.chosen, body:has(.c:focus, button:focus-visible) .answers .no.chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 84%, #303236), color-mix(in oklab, var(--tone) 70%, #2b2d30)); }
-.answers .maybe:not(:disabled), .answers .maybe.chosen, body:has(.c:focus, button:focus-visible) .answers .maybe.chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 66%, #303236), color-mix(in oklab, var(--tone) 52%, #2b2d30)); }
 .answers :is(.ok, .no):not(:disabled) kbd { color: rgb(255 255 255 / .8) !important; border-color: rgb(255 255 255 / .32) !important; }
 .c.ok, .c.ok:hover:not(:disabled) { background: color-mix(in oklab, var(--good) 74%, #232426); } .c.no, .c.no:hover:not(:disabled) { background: color-mix(in oklab, var(--bad) 62%, #232426); color: #fff; } .c.maybe { background: color-mix(in oklab, var(--bad) 32%, #232426); }
 .grid :is(td, i).good.some { background: color-mix(in oklab, var(--good) 62%, #232426); } .grid :is(td, i).bad.some { background: color-mix(in oklab, var(--bad) 56%, #232426); }
 /* "Minus for now" is a minus: the same red */
-.answers .maybe { --tone: var(--bad); }
-.answers .maybe:not(:disabled), .answers .maybe.chosen, body:has(.c:focus, button:focus-visible) .answers .maybe.chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 84%, #303236), color-mix(in oklab, var(--tone) 70%, #2b2d30)); }
-.answers .maybe:not(:disabled) kbd { color: rgb(255 255 255 / .8) !important; border-color: rgb(255 255 255 / .32) !important; }
 /* "Ой" is a short word: a narrow button, but wide enough for its keys when it is chosen */
 .answers:not(.side) { grid-template-columns: minmax(150px, .8fr) 1fr 1fr minmax(158px, .5fr) minmax(150px, .62fr); }
 
@@ -217,6 +212,7 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 .answers button.todo:hover { background: repeating-linear-gradient(-45deg, rgb(200 255 0 / .2) 0 8px, transparent 8px 16px), var(--btn); }
 .answers button.todo span { color: var(--acid); }
 .needs { margin: 10px 0 0; padding: 9px 14px; border-left: 3px solid var(--acid); background: rgb(200 255 0 / .06); font-size: 15px; } .needs b { color: var(--acid); font-weight: 600; }
+
 /* ---- Voice ---- */
 .links .voice { display: inline-flex; align-items: center; gap: 7px; } .links .voice::before { display: none; } .links .voice[aria-pressed=false] { color: var(--muted); }
 
