@@ -628,9 +628,12 @@ function noteFor(f, a) {
     + (b ? ` <button data-act="pick" data-id="${b.id}">До этого без отметки: ${esc(shortName(f, b.seat))}</button>` : '');
 }
 
+// Who pressed after the one who answers and how much later, in the order of pressing. The place is kept while it is empty.
+const latesHtml = (a) => `<div class="lates">${(a.late || []).map((x) => `<i>P${x.seat + 1}</i><span>${esc(shortName(F(), x.seat))}</span><b>${behind(x.behind)}</b>`).join('')}</div>`;
+
 function floorHtml(f) {
   const bar = (cls, style, where, title, note, tools = '') => `<section class="floor ${cls}" ${style} aria-live="assertive">
-    ${where}<div class="what"><b class="who">${title}</b><span class="note">${note}</span></div>${where && barButton(f)}${tools}</section>`;
+    ${where}<div class="what"><b class="who">${title}</b><span class="note">${note}</span></div>${cls === 'p' ? latesHtml(target(f)) : ''}${where && barButton(f)}${tools}</section>`;
   if (f.status === 'done') {
     return bar('', '', '', 'Бой завершён', sentText(f), `<div class="idle">${app.sheet?.ready ? `<button class="${f.sent?.key === blockKey(f) ? '' : 'primary'}" data-act="sheet-write">Записать в таблицу</button>` : ''}
       <button data-act="view" data-v="setup">Следующий бой</button><button data-act="reopen">Вернуться к правке</button></div>`);
@@ -638,7 +641,7 @@ function floorHtml(f) {
   const a = target(f), big = a && (a.id === f.fresh || a.id === picked), state = app.base.state, over = f.q >= size(f);
   const where = (q) => `<div class="where ${mode(f)} ${onQuestion ? 'picking' : ''}"><button class="${mode(f) === 'idle' && isChosen('prev', f) ? 'chosen' : ''}" data-act="step" data-by="-1" ${q ? '' : 'disabled'} title="Предыдущий вопрос (Shift + ←)" aria-label="Предыдущий вопрос">${icon('prev')}</button>
     <span>Тема ${Math.floor(q / 5) + 1}<b>${VALUES[q % 5]}</b><kbd>${onQuestion ? '←' : '↑'}</kbd>${onQuestion ? '<kbd>→</kbd>' : ''}</span><button class="${mode(f) === 'idle' && isChosen('next', f) ? 'chosen' : ''}" data-act="step" data-by="1" title="Следующий вопрос (Shift + →)" aria-label="Следующий вопрос">${icon('next')}</button></div>`;
-  if (big) return bar('p', seatStyle(a.seat), where(a.q), `<i class="who-no">P${a.seat + 1}</i>${esc(f.seats[a.seat])}`, noteFor(f, a)) + answersHtml(f);
+  if (big) return bar('p', seatStyle(a.seat), where(a.q), `<i class="who-no">P${a.seat + 1}</i><span class="who-name">${esc(f.seats[a.seat])}</span>`, noteFor(f, a)) + answersHtml(f);
   if (over && !a) {
     return bar('', '', '', 'Вопросы закончились', '', `<div class="idle"><button class="primary" data-act="finish">Завершить бой</button>
       <button data-act="themes" data-step="1">Ещё одна тема</button></div>`);

@@ -233,4 +233,15 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 @media (max-width: 1000px) { .stats :is(th, td):not(:first-child) { padding-inline: 3px; font-size: 13px; } .stats :is(th, td):nth-child(n+7) { min-width: 30px; } .stats .name { font-size: 13px; padding: 4px 6px 4px 8px; } }
 .stats h3 { margin: 0; font-size: inherit; font-weight: 500; color: var(--muted); }
 @media (max-width: 1000px) { .stats th[title] span { display: none; } .stats th[title]::after { content: '✓'; } .stats th[title] + th[title]::after { content: '✕'; } .stats :is(th, td):is(:nth-child(5), :nth-child(6)) { min-width: 28px; } }
+/* Who answers: a neutral panel, only the number is in the player's colour. The name keeps to one line, so the panel never grows. */
+.floor.p .who { background: none; color: #f4f2ec; padding: 0; width: auto; max-width: 100%; display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+.who-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.floor.p .who-no { flex: none; margin: 0; border: 0; padding: .16em .36em .2em; border-radius: .34em; line-height: 1; font-size: .92em; background: var(--pc); color: var(--pt); }
+/* Who pressed later: right beside the name, one under another. The place is kept while it is empty, so nothing moves. */
+.floor:has(.lates) .what { flex: 0 1 auto; } .floor .side { margin-left: auto; }
+.lates { flex: none; width: 220px; margin-left: 8px; display: grid; grid-template-columns: auto minmax(0, auto) auto; justify-content: start; align-content: center; align-items: baseline; gap: 1px 8px; font-size: 15px; line-height: 1.15; color: var(--muted); }
+.lates span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lates b { color: var(--text); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lates i { font-style: normal; font-weight: 600; }
+@media (max-width: 1000px) { .lates { width: 92px; margin-left: 0; font-size: 13px; grid-template-columns: auto auto; gap: 1px 6px; } .lates span { display: none; } .floor.p .who { gap: 10px; } }
+@media (max-width: 750px) { .floor.p .who { font-size: 21px; } }
 .protocol sub { font-size: .72em; line-height: 0; vertical-align: -.28em; margin-left: 1px; }
