@@ -22,7 +22,7 @@
     zip.file('word/document.xml', `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${LINES.map((s) => `<w:p><w:r><w:t xml:space="preserve">${xml(s)}</w:t></w:r></w:p>`).join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000"/></w:sectPr></w:body></w:document>`);
     const data = await zip.generateAsync({ type: 'uint8array' });
     await openPack('made-up.docx', data, false);
-    goTo(0); follow(); await wait(200);
+    document.querySelector('[data-mode=both]').click(); goTo(0); follow(); await wait(200);
     same('themes of the file', PACK.themes.map((t) => t[0]), ['Кухонная. (Туве Чайникова)', 'Погодная. (Снусмумрик)']);
     const card = () => text.querySelector('.q.cur') || text;
     same('no full stop, stress mark kept', card().querySelector('.ans b').textContent, 'ча\u0301йник');

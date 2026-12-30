@@ -4,6 +4,7 @@ The page for a host who reads from the same laptop: the themes of the pack on th
 
 - **Pack:** PDF or DOCX, chosen or dropped anywhere in the window. It stays in this browser (IndexedDB) and is sent nowhere.
 - **Without a file:** with `?sim` the questions the emulator is reading, otherwise an invitation to open a file.
+- **Views:** the text (`pack-parse.mjs` finds the parts), the document as it is, or both.
 
 ## What it uses of the fight
 

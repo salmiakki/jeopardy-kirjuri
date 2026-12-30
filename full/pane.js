@@ -1,11 +1,11 @@
 'use strict';
 // The text on the left follows the fight on the right. The fight is the page of the prototype itself, in a frame.
-let original = null;  // the opened file, if there is one: { name }
+let original = null;  // the opened file as it is: { el, place(theme, question), at(y), zoom(k), layout() }
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 let PACK = { name: '', themes: [] };  // the opened one; pack-parse.mjs says what is in it
 const $ = (s) => document.querySelector(s), frame = $('#fight'), text = $('#text'), VALUES = [10, 20, 30, 40, 50];
 const inApp = (code) => frame.contentWindow.eval(code);
-let sizePx = 18, q = 0, drawn = '';
+let mode = 'both', sizePx = 18, q = 0, drawn = '';
 // Which theme of the pack is played as which theme of the fight.
 const played = [];
 const themeOf = (n) => played[Math.floor(n / 5)] ?? null;
@@ -23,7 +23,7 @@ const bare = (s) => { const t = String(s ?? '').trim(); const cut = t.replace(/(
 const fields = (x) => x.slice(0, 7).map((s, i) => esc([1, 2, 5, 6].includes(i) ? bare(s) : s));
 const dot = (s) => (/[.!?»]$/.test(s) && !/»$/.test(s) ? s : `${s}.`);
 // The form is what the players have to name: a part of the question, so it stands with it.
-const parts = (x) => { const [ask, answer, also, comment, host, form, reject] = fields(x), pic = x[8], author = esc(x[9]); return { ask, form: (pic ? '<p class="host pic">В вопросе картинка, она в файле.</p>' : '') + (form ? `<p class="form"><span class="l">Форма: </span><span>${form}</span></p>` : ''), host: host ? `<p class="host">Ведущему: ${dot(host)}</p>` : '',
+const parts = (x) => { const [ask, answer, also, comment, host, form, reject] = fields(x), pic = x[8], author = esc(x[9]); return { ask, form: (pic ? '<p class="host pic">В вопросе картинка, она в исходнике.</p>' : '') + (form ? `<p class="form"><span class="l">Форма: </span><span>${form}</span></p>` : ''), host: host ? `<p class="host">Ведущему: ${dot(host)}</p>` : '',
   ans: `<p class="ans"><span class="l">Ответ: </span><b>${answer}</b></p>`, more: `${also ? `<p class="more also"><span class="l">Зачёт: </span><span>${also}</span></p>` : ''}${reject ? `<p class="more also"><span class="l"><span class="long">Незачёт:</span><span class="short">Незач.:</span> </span><span>${reject}</span></p>` : ''}${comment ? `<p class="more com"><span class="l"><span class="long">Комментарий:</span><span class="short">Комм.:</span> </span><span>${dot(comment)}</span></p>` : ''}${author ? `<p class="more by"><span class="l">Автор: </span><span>${dot(author)}</span></p>` : ''}` }; };
 const articleHtml = (t, i) => `<article class="q" data-t="${t}" data-i="${i}">${oneHtml(t, i)}</article>`;
 const themeHtml = (t) => PACK.themes[t][1].map((_, i) => articleHtml(t, i)).join('');
@@ -34,9 +34,12 @@ function oneHtml(t, i) {
 
 function show() {
   const t = themeOf(q), i = q % 5;
+  // The made-up pack has no file, so there is only its text.
+  const now_ = original ? mode : 'parsed';
+  for (const b of $('#modes').children) { b.ariaPressed = b.dataset.mode === (original ? mode : 'parsed'); b.disabled = !original && b.dataset.mode !== 'parsed'; }
   const empty = !original && !PACK.themes.length;
   $('#close').hidden = !original;
-  document.body.className = `${empty ? 'empty' : ''}${document.body.classList.contains('dropping') ? ' dropping' : ''}`;
+  document.body.className = `${now_}${empty ? ' empty' : ''}${document.body.classList.contains('dropping') ? ' dropping' : ''}`;
   document.body.style.setProperty('--size', `${sizePx}px`);
   const here = Math.floor(q / 5);
   $('#tabs').innerHTML = played.map((n, at) => `<button data-theme="${at}" title="${esc(PACK.themes[n][0])}${placeIn(n) === at + 1 ? '' : `, в файле ${placeIn(n)}-я`}" class="${at < here ? 'past' : ''}" aria-current="${at === here}"><b>${at + 1}.</b><span>${esc(brief(PACK.themes[n][0]))}</span></button>`).join('');
@@ -45,10 +48,15 @@ function show() {
   const known = t !== null && PACK.themes[t];
   $('#title').innerHTML = known ? titleHtml(PACK.themes[t][0], Math.floor(q / 5) + 1, placeIn(t)) : '';
   $('#tabs').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  if (!PACK.themes.length) { text.innerHTML = '<h2>Темы не нашлись</h2>'; drawn = 'none'; return; }
+  $('#original').hidden = now_ === 'parsed';
+  $('#hgrip').hidden = now_ !== 'both';
+  text.hidden = now_ === 'source';
+  if (now_ !== 'parsed') original.place(t, i);
+  if (now_ === 'source') { drawn = 'original'; return; }
+  if (!PACK.themes.length) { text.innerHTML = '<h2>Темы не нашлись</h2><p>Читайте по исходнику.</p>'; drawn = 'none'; return; }
   if (t === null || !PACK.themes[t]) { text.innerHTML = '<h2>Вопросы закончились</h2>'; drawn = ''; return; }
   const want = `theme${t}`, fresh = want !== drawn;
-  const from = text.querySelector('.q.cur'), start = from?.getBoundingClientRect().top;  // where it is seen now, also in the middle of a move
+  const from = text.hidden ? null : text.querySelector('.q.cur'), start = from?.getBoundingClientRect().top;  // where it is seen now, also in the middle of a move
   moves.splice(0).forEach((x) => x.cancel());
   if (fresh) {
     text.innerHTML = themeHtml(t);
@@ -111,6 +119,7 @@ function share_() {
   frame.contentWindow.THEMES = JSON.parse(names);
   inApp('render()');
   drawn = '';
+  queueMicrotask(() => setTop(topShare));  // another row of themes may have appeared
 }
 const goTo = (n) => { inApp(`ACTIONS.goto({ q: ${n} }); render()`); follow(); };
 // The question the fight shows: when the time is up, it stays a little longer than F().q does.
@@ -136,8 +145,10 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button, .q');
   if (!b) return;
   const d = b.dataset;
-  if (d.size) { sizePx = Math.min(30, Math.max(14, sizePx + 2 * d.size)); show(); }
-  else if (d.theme) { drawn = ''; goTo(+d.theme * 5); }
+  if (d.mode) { mode = d.mode; drawn = ''; original?.forget(); show(); original?.layout(); show(); }
+  else if (d.size && mode === 'source' && original) original.zoom(d.size);
+  else if (d.size) { sizePx = Math.min(30, Math.max(14, sizePx + 2 * d.size)); show(); }
+  else if (d.theme) { drawn = ''; original?.forget(); goTo(+d.theme * 5); }
   else if (d.i && !String(getSelection())) { const at = played.indexOf(+d.t); if (at >= 0) goTo(at * 5 + +d.i); }
   if (b.tagName === 'BUTTON') b.blur();
 });
@@ -155,7 +166,7 @@ function fold(on, keep = true) {
   $('#fold').ariaExpanded = !on;
   $('#fold').title = on ? 'Показать пакет' : 'Свернуть';
   if (keep) try { localStorage.setItem('kirjuri-pack-fold', on ? 'yes' : 'no'); } catch { /* until the page is closed */ }
-  if (!on) { drawn = ''; show(); }
+  if (!on) { original?.layout(); original?.forget(); drawn = ''; show(); setTop(topShare); }
 }
 $('#fold').addEventListener('click', () => fold(!$('.app').classList.contains('folded')));
 // The border between the text and the fight: a share of the window, kept on this computer.
@@ -170,9 +181,20 @@ function setShare(pc) {
 const keepShare = () => { try { localStorage.setItem('kirjuri-pack-left', share); } catch { /* until the page is closed */ } };
 grip.addEventListener('pointerdown', (e) => { e.preventDefault(); grip.setPointerCapture(e.pointerId); app.classList.add('dragging'); });
 grip.addEventListener('pointermove', (e) => { if (app.classList.contains('dragging')) setShare(e.clientX / innerWidth * 100); });
-for (const end of ['pointerup', 'pointercancel']) grip.addEventListener(end, () => { app.classList.remove('dragging'); keepShare(); });
-grip.addEventListener('dblclick', () => { setShare(LEFT); keepShare(); });
-addEventListener('resize', () => { setShare(share); });
+for (const end of ['pointerup', 'pointercancel']) grip.addEventListener(end, () => { app.classList.remove('dragging'); keepShare(); original?.layout(); show(); });
+grip.addEventListener('dblclick', () => { setShare(LEFT); keepShare(); original?.layout(); show(); });
+// The same between the text and the document, when both are shown.
+const TOP = 55, LEAST_PART = 150, hgrip = $('#hgrip'), pane = $('#pane');
+let topShare = TOP;
+try { topShare = +localStorage.getItem('kirjuri-pack-top') || TOP; } catch { /* the usual one */ }
+const setTop = (pc) => { topShare = pc; const h = pane.clientHeight - pane.querySelector('header').offsetHeight; pane.style.setProperty('--top', `${Math.round(Math.max(LEAST_PART, Math.min(h - LEAST_PART, h * pc / 100)))}px`); };
+const keepTop = () => { try { localStorage.setItem('kirjuri-pack-top', topShare); } catch { /* until the page is closed */ } show(); };
+hgrip.addEventListener('pointerdown', (e) => { e.preventDefault(); hgrip.setPointerCapture(e.pointerId); app.classList.add('dragging', 'rows'); });
+hgrip.addEventListener('pointermove', (e) => { if (!app.classList.contains('rows')) return; const from = pane.querySelector('header').getBoundingClientRect().bottom; setTop((e.clientY - from) / (pane.getBoundingClientRect().bottom - from) * 100); });
+for (const end of ['pointerup', 'pointercancel']) hgrip.addEventListener(end, () => { app.classList.remove('dragging', 'rows'); keepTop(); });
+hgrip.addEventListener('dblclick', () => { setTop(TOP); keepTop(); });
+setTop(topShare);
+addEventListener('resize', () => { setShare(share); setTop(topShare); original?.layout(); });
 setShare(share);
 frame.addEventListener('load', () => { drawn = ''; sent = ''; follow(); });
 
