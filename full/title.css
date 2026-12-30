@@ -1,5 +1,5 @@
 /* One size for all of it, only the name is bright. When there is no room, the author is cut first, then the name; the number in the file is always whole. */
-.title { display: flex; align-items: baseline; gap: 0 8px; min-width: 0; color: #9d9c97; font-size: 18px; font-weight: 400; line-height: 27px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.title .n, .title .t { flex: none; color: #dedcd6; font-weight: 600; } .title .t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.title { display: flex; align-items: baseline; gap: 0 8px; min-width: 0; color: light-dark(#60594e, #9d9c97); font-size: 18px; font-weight: 400; line-height: 27px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.title .n, .title .t { flex: none; color: light-dark(#262016, #dedcd6); font-weight: 600; } .title .t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .title .by { flex: 0 1000000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .title .f { flex: none; }
 .title :is(.by, .f)::before { content: "·"; margin-right: 8px; }

@@ -39,6 +39,8 @@
     document.querySelector('[data-mode=source]').click(); await wait(300);
     same('the document is covered below the question', Boolean(document.querySelector('#original .cover')), true);
     setHiding(false); document.querySelector('[data-mode=parsed]').click(); await wait(100);
+    app_('ACTIONS.theme()'); follow(); const first = document.documentElement.dataset.theme; app_('ACTIONS.theme()'); follow();
+    same('both halves change the theme together', [first, document.documentElement.dataset.theme].sort(), ['dark', 'light']);
     document.querySelector('#close').click(); await wait(300);
     same('the file is closed', sim ? PACK.themes.length > 0 && !original : document.body.classList.contains('empty'), true);
   } catch (e) { bad.push(e.message); }

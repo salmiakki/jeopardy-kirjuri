@@ -205,6 +205,7 @@ const SHOWN = "zeroOn(F()) || typeof firstHalf === 'function' && firstHalf(F()) 
 function follow() {
   let n;
   try { n = inApp(SHOWN); takeMadeUp(); share_(); } catch { return; }  // still loading
+  document.documentElement.dataset.theme = frame.contentDocument.documentElement.dataset.theme || 'dark';  // the switch is in the app
   if (n !== q) listed = false;  // the game went on: back to the question
   if (n !== q) {
     // Finished in the game, not left with the arrows: its answer and comment are still to be read out.
