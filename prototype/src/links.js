@@ -1,4 +1,4 @@
-// Google documents of the club, given by a personal link: …/prototype/#sheet=<id>&doc=<id>. A whole address may stand
+// Google documents of the club, given by a personal link: …/prototype/score-only/#sheet=<id>&doc=<id>. A whole address may stand
 // in place of an id. The names are free: «sheet» is the table with the players, the others are kept for what comes later.
 export function linksIn(hash) {
   const found = {};

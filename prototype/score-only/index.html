@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.dataset.theme = (() => { let kept; try { kept = localStorage.getItem('kirjuri-theme'); } catch { /* as in the system */ } return /^(light|dark)$/.test(kept) ? kept : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; })();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kirjuri (прототип)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../look.css">
+<link rel="stylesheet" href="../pages.css">
+</head>
+<body>
+<div id="emulator" hidden>
+  <aside class="emu" aria-label="Эмулятор"><b class="emu-name">Эмулятор</b><section class="sim" id="sim"></section><a href="./">К настоящей игре</a></aside>
+  <div class="border"><span>Приложение начинается здесь</span></div>
+</div>
+<header class="top">
+  <span class="brand">Kirjuri <b class="proto">прототип</b></span>
+  <div id="fhead"></div>
+  <div class="links" id="links"></div>
+</header>
+<main id="main"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<dialog id="dlg-link">
+  <form method="dialog">
+    <h2>Подключения</h2>
+    <fieldset><legend>База с кнопками</legend>
+      <p class="hint">Подключите базу по USB и выберите её в окне браузера. Работает в Chrome и Edge на Windows и macOS, в Safari не получится.</p>
+      <div class="row"><button type="button" class="primary" data-act="base-connect" id="base-btn"></button>
+        <button type="button" class="quiet" data-act="base-log">Скачать лог базы</button></div>
+      <p class="hint">🔧 Ждут новой прошивки базы:</p>
+      <ul class="hint"><li>отставание следующих нажатий в мс</li><li>старт и сброс отсчёта из приложения, если прошивка старая. До этого только с пульта</li></ul>
+    </fieldset>
+    <fieldset id="sheet-part"><legend>Таблица Google</legend>
+      <p class="hint" id="sheet-note"></p>
+      <button type="button" class="primary" data-act="sheet-choose" id="sheet-btn">Войти и выбрать таблицу</button>
+      <label id="tab-label" hidden>Вкладка <select id="sheet-tab"></select></label>
+    </fieldset>
+    <menu><button class="quiet">Готово</button></menu>
+  </form>
+</dialog>
+
+<dialog id="dlg-write">
+  <form method="dialog">
+    <h2 id="write-title"></h2>
+    <div id="write-body"></div>
+    <menu><button value="cancel" class="quiet">Отмена</button><button value="ok" class="primary">Записать</button></menu>
+  </form>
+</dialog>
+
+<dialog id="dlg-people">
+  <form method="dialog">
+    <h2>Кто бывает на играх</h2>
+    <fieldset><legend>Взять из публичной таблицы</legend>
+      <div class="row"><input id="people-sheet" type="url" placeholder="Ссылка на таблицу Google" aria-label="Ссылка на таблицу Google" autocomplete="off"><button type="button" class="quiet" id="people-read">Прочитать</button></div>
+      <button type="button" class="link" id="people-link" title="Откройте её на другом компьютере или перешлите своим: таблицы запомнятся там">Скопировать личную ссылку</button>
+      <p class="hint" id="people-note"></p>
+    </fieldset>
+    <p class="hint">Список хранится только на этом компьютере. Исправленное имя появится и в боях этой игры.</p>
+    <ul id="people-list"></ul>
+    <menu><button value="cancel" class="quiet" formnovalidate>Отмена</button><button value="ok" class="primary">Сохранить</button></menu>
+  </form>
+</dialog>
+
+<dialog id="dlg-fix">
+  <form method="dialog">
+    <h2 id="fix-of"></h2>
+    <p>Хотите что-то исправить?</p>
+    <menu><button value="cancel" class="quiet">Нет</button><button value="ok" class="primary">Исправить</button></menu>
+  </form>
+</dialog>
+<dialog id="dlg-note">
+  <form method="dialog">
+    <h2>Что играли</h2>
+    <label>За всю игру, в свободной форме <textarea id="note-text" rows="6" placeholder="Пакеты, темы, кто читал — как удобно"></textarea></label>
+    <menu><button type="button" class="quiet" onclick="this.closest('dialog').close('cancel')">Отмена</button><button value="ok" class="primary">Сохранить</button></menu>
+  </form>
+</dialog>
+<dialog id="dlg-packs">
+  <form method="dialog">
+    <h2 id="packs-of"></h2>
+    <label>Пакет и темы <input id="packs-line" autocomplete="off" placeholder="Название пакета: темы 7–12"></label>
+    <p class="hint">Несколько пакетов через точку с запятой. Можно назвать только первую тему: остальные продолжат по порядку.</p>
+    <p class="hint" id="packs-note" aria-live="polite"></p>
+    <menu><button type="button" class="quiet" onclick="this.closest('dialog').close('cancel')">Отмена</button><button value="ok" class="primary" id="packs-ok">Сохранить</button></menu>
+  </form>
+</dialog>
+<dialog id="dlg-set">
+  <form method="dialog">
+    <h2>Новая игра</h2>
+    <p class="hint">Счёт и итоги начнутся заново. Нынешние бои останутся в «Прошлых играх».</p>
+    <label>Название <input id="set-name" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" id="set-keep"> Оставить тех, кто сейчас здесь</label>
+    <menu><button value="cancel" class="quiet">Отмена</button><button value="ok" class="primary">Начать</button></menu>
+  </form>
+</dialog>
+<script src="../questions.js"></script>
+<script src="../sim.js"></script>
+<script src="../pages.js"></script>
+<script src="../sim-pages.js"></script>
+<script src="../app.js"></script>
+<script type="module" src="../base.js"></script>
+<script type="module" src="../sheet.js"></script>
+<script type="module" src="../people.js"></script>
+</body>
+</html>

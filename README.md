@@ -5,18 +5,20 @@ Kirjuri по-фински: писарь, тот, кто ведёт записи 
 
 Работает с беспроводными кнопками, их прошивка: [wireless-jeopardy-esp32](https://github.com/alexander-krotov/wireless-jeopardy-esp32).
 
-Две версии, для Chrome или Edge на компьютере:
+Два варианта, для Chrome или Edge на компьютере:
 
-- **[только бой](https://salmiakki.github.io/jeopardy-kirjuri/prototype/)**, [с эмулятором](https://salmiakki.github.io/jeopardy-kirjuri/prototype/?sim);
-- **[бой и темы пакета рядом](https://salmiakki.github.io/jeopardy-kirjuri/full/)**, [с эмулятором](https://salmiakki.github.io/jeopardy-kirjuri/full/?sim). Пакет, PDF или DOCX, остаётся на вашем компьютере.
+- **[только счёт](https://salmiakki.github.io/jeopardy-kirjuri/prototype/score-only/)**, [с эмулятором](https://salmiakki.github.io/jeopardy-kirjuri/prototype/score-only/?sim);
+- **[счёт и вопросы рядом](https://salmiakki.github.io/jeopardy-kirjuri/prototype/inline-questions/)**, [с эмулятором](https://salmiakki.github.io/jeopardy-kirjuri/prototype/inline-questions/?sim). Пакет, PDF или DOCX, остаётся на вашем компьютере.
+
+[`prototype/last/`](https://salmiakki.github.io/jeopardy-kirjuri/prototype/last/) всегда ведёт на самый полный вариант, сейчас это второй.
 
 С эмулятором можно попробовать без кнопок.
 
 Это прототип:
 
-- пока только экран боя: без турнира, очереди игроков и общих итогов;
+- есть бой, набор следующего боя и итоги игры, турнирной сетки нет;
 - слушает базу по USB. Старт и сброс отсюда работают, если прошивка базы [принимает команды](https://github.com/alexander-krotov/wireless-jeopardy-esp32/pull/2), иначе с пульта. То, чего база пока не умеет, помечено 🔧;
-- хранит текущий бой в браузере на этом компьютере, списка сыгранных боёв пока нет;
+- хранит бои и игроков в браузере на этом компьютере;
 - пишет бой в выбранную Google-таблицу. Пока не настроено, см. `prototype/config.js`.
 
 Клавиши:
@@ -35,7 +37,7 @@ Kirjuri по-фински: писарь, тот, кто ведёт записи 
 
 Постоянных игроков можно взять из публичной таблицы Google (вкладка на турнир, в столбце A «1 бой» и имена под ним). Приложение её только читает, список хранится в браузере. Ссылок в коде нет, их передают так:
 
-- на сайте: личная ссылка `…/prototype/#sheet=<id таблицы>&doc=<id документа>`. Открыть один раз, браузер запомнит. Готовую можно скопировать в «Бои» → «Список и таблица…»;
+- на сайте: личная ссылка `…/prototype/score-only/#sheet=<id таблицы>&doc=<id документа>`. Открыть один раз, браузер запомнит. Готовую можно скопировать в «Бои» → «Список и таблица…»;
 - на своём компьютере: `KIRJURI_SHEET=<ссылка> ./run.sh` или такие же строки в файле `.env`, которого нет в git.
 
 Пока используется только `sheet`, остальные имена запоминаются на будущее.

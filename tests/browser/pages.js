@@ -4,7 +4,7 @@ addEventListener('load', async () => {
   addEventListener('error', (e) => errs.push(e.message));
   const wait = (ms = 60) => new Promise((r) => setTimeout(r, ms)), click = (s) => { const b = one(s); if (!b) return errs.push(`no ${s}`); b.click(); };
   // Asks the server each time: the timers alone run in virtual time and would be over before a dialog says that it is closed.
-  const until = async (is) => { for (let i = 0; i < 3000 && !is(); i++) await fetch(`pages.css?${i}`).then((r) => r.text()); };
+  const until = async (is) => { for (let i = 0; i < 3000 && !is(); i++) await fetch(`../pages.css?${i}`).then((r) => r.text()); };
   const add = (s) => { one('#who').n.value = s; one('#who').n.dispatchEvent(new Event('input', { bubbles: true })); one('#who').requestSubmit(); };
   const seats = () => [0, 1, 2, 3].map((k) => one(`[data-next="${k}"]`).value).join(), page = (v) => click(`.pages [data-v=${v}]`);
   // Plays the fight that is open: points of each seat.

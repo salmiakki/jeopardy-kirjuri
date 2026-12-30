@@ -177,7 +177,7 @@ function rename(from, to) {
 
 // ---- What was played: packs and themes ----
 // f.packs: for each theme of the fight { pack, no, name } or null: the pack, its number there, its name. A fight may take themes of several packs.
-// THEMES: the themes of the opened file, written by the page around (full/): { short, full, pack, no } for each theme of the fight.
+// THEMES: the themes of the opened file, written by the page around (inline-questions/): { short, full, pack, no } for each theme of the fight.
 const themeAt = (f) => Math.floor(f.q / 5);
 // A theme that is over keeps its record, whatever file is opened later.
 const isOver = (f, t) => f.status === 'done' || t < themeAt(f);
@@ -444,7 +444,7 @@ const navHtml = (f) => {
   return `<nav class="pages ${view === 'fight' && doubts(f).length ? 'beside-doubt' : ''}" aria-label="Разделы">${b('fights', 'Бои')}<h1>${b('fight', `Бой ${f.n}`)}</h1>${b('results', 'Итоги')}</nav>`;
 };
 
-// The address of the page: #fights, #fight-6, #results. «Back» goes to the page before; full/ repeats it, and the title, in its own.
+// The address of the page: #fights, #fight-6, #results. «Back» goes to the page before; inline-questions/ repeats it, and the title, in its own.
 let address = null;
 const addressNow = () => (view === 'fights' || view === 'results' ? `#${view}` : `#fight-${F().n}`);
 function writeAddress() {

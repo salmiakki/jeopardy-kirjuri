@@ -1,6 +1,6 @@
 # Themes beside the fight
 
-The page for a host who reads from the same laptop: the themes of the pack on the left, the fight (`../prototype/`) on the right, in a frame.
+The page for a host who reads from the same laptop: the themes of the pack on the left, the fight (`../score-only/`) on the right, in a frame.
 
 - **Pack:** PDF or DOCX, chosen or dropped anywhere in the window. It stays in this browser (IndexedDB) and is sent nowhere.
 - **Without a file:** with `?sim` the questions the emulator is reading, otherwise an invitation to open a file.
