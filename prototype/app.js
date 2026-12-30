@@ -663,6 +663,7 @@ const ACTIONS = {
   },
   view: (d) => {
     if (d.v === 'fight' && tabStarts()) return PAGE_ACTIONS['start-next']();
+    if (d.v !== 'fight') beginEvening();
     view = d.v; editing = false; asked = false;
   },
   start: () => {
@@ -729,6 +730,7 @@ const ACTIONS = {
   },
   'sim-play': () => {
     if (room.tasks.length) { room.playing = !room.playing; room.ready = false; if (!room.playing) room.hush(); return; }
+    if (view !== 'fight' && !openToRun()) return;
     ACTIONS['sim-new']();
   },
   'sim-new': () => { logOpen.clear();
@@ -1158,7 +1160,7 @@ const SIM_TIPS = {
 // All the words lie in one place and one is visible, so the button does not change its size.
 const oneOf = (words, now) => `<span class="one-of">${words.map((w, i) => `<span class="${i === now ? 'now' : ''}">${w}</span>`).join('')}</span>`;
 function simHtml() {
-  const o = room.options, on = room.tasks.length > 0;
+  const o = room.options, on = room.tasks.length > 0, page = view === 'fights' || view === 'results';  // the pages have a desk of their own, in the same place
   const group = (k, label, items, more = '') => `<div class="swap by-${k}" role="group" aria-label="${label}"><span>${label}</span>${items.map(([v, t]) =>
     `<button data-act="sim-set" data-k="${k}" data-v="${v}" data-tip="${SIM_TIPS[k][v]}" aria-pressed="${String(o[k]) === String(v)}">${t}</button>`).join('')}${more}</div>`;
   let report = '';
@@ -1168,9 +1170,9 @@ function simHtml() {
       <p class="hint">Правильный счёт: ${room.seats.map((s) => `${esc(f.seats[s])} ${num(score[s])}`).join(', ')}</p>
       ${rows.length ? `<ul>${rows.map((x) => `<li>${esc(f.seats[x.a.seat])}, тема ${Math.floor(x.t.q / 5) + 1}, ${x.value}: было «${RESULT[x.t.result]}», отмечено «${RESULT[x.mine]}»${x.a.q !== x.t.q ? `, записано в тему ${Math.floor(x.a.q / 5) + 1}, ${x.a.value}` : ''}</li>`).join('')}</ul>` : ''}</div>`;
   }
-  return `<div class="controls"><div class="remote"><p><button class="${on && room.playing ? '' : 'primary'}" data-act="sim-play">${oneOf(['Запустить', 'Пауза', 'Продолжить'], !on || room.ready ? 0 : room.playing ? 1 : 2)} <kbd>P</kbd></button>
+  return `<div class="controls"><div class="remote"><p><button class="${on && room.playing ? '' : 'primary'}" data-act="sim-play" ${page && !on && !canRun() ? 'disabled' : ''}>${oneOf(['Запустить', 'Пауза', 'Продолжить'], !on || room.ready ? 0 : room.playing ? 1 : 2)} <kbd>P</kbd></button>
       <button data-act="sim-new" ${on ? '' : 'disabled'}>Заново</button></p>
-      <div class="opts"><div class="swap from" role="group" aria-label="Начать с"><span>Начать с</span>${[['start', 'начала'], ['first', '1-го вопроса'], ['middle', 'середины'], ['theme', 'новой темы'], ['last', '2 последних']].map(([v, t]) =>
+      <div class="desks"><div class="opts ${page ? 'off' : ''}"><div class="swap from" role="group" aria-label="Начать с"><span>Начать с</span>${[['start', 'начала'], ['first', '1-го вопроса'], ['middle', 'середины'], ['theme', 'новой темы'], ['last', '2 последних']].map(([v, t]) =>
         `<button data-act="sim-from" data-v="${v}" data-tip="${SIM_TIPS.from[v]}" aria-pressed="${!room.loop && room.from === v}">${t}</button>`).join('')}</div>
       <div class="swap by-loop" role="group" aria-label="Ситуации"><span>Ситуации</span>${[['oops', 'нажатие по ошибке'], ['many', 'несколько сразу'], ['timeout', 'время вышло'], ['theme', 'конец темы']].map(([v, t]) =>
         `<button data-act="sim-loop" data-v="${v}" data-tip="${SIM_TIPS.loop[v]}" aria-pressed="${room.loop === v}">${t}</button>`).join('')}</div>
@@ -1181,7 +1183,8 @@ function simHtml() {
       ${group('wrong', 'Неверные ответы', [['none', 'нет'], ['few', 'мало'], ['usual', 'обычно'], ['many', 'много'], ['all', 'все']])}
       ${group('marks', 'Режим', MARKS.map(([v, t]) => [v, t]), `<button class="help" data-act="sim-help" aria-label="Что значат режимы" aria-expanded="${simHelp}">?</button>
         <dl class="helpbox ${simHelp ? 'open' : ''}">${MARKS.map(([, t, about]) => `<dt>${t}</dt><dd>${about}</dd>`).join('')}</dl>`)}
-      ${group('log', 'Журнал', [[1, 'реплики'], [2, '+ кнопки'], [3, 'всё']])}</div></div>
+      ${group('log', 'Журнал', [[1, 'реплики'], [2, '+ кнопки'], [3, 'всё']])}</div>
+      <div class="opts evening ${page ? '' : 'off'}">${eveningHtml()}</div></div></div>
       <div class="say" id="simlog" aria-live="off"></div></div>${report}`;
 }
 
@@ -1427,6 +1430,7 @@ function render() {
   $('#main').dataset.view = view;
   if (view === 'fight') renderFight();
   else {
+    if (SIM) part('#sim', simHtml());
     part('#fhead', navHtml(F()));
     if (view === 'setup') setMain(setupHtml()); else { if (!$('#page')) setMain('<div id="page"></div>'); renderPage($('#page')); }
   }
@@ -1547,6 +1551,7 @@ setInterval(() => {
 }, 40);
 $('#emulator').hidden = !SIM;
 restore();
+if (/^#(fights|results)/.test(location.hash)) beginEvening();
 readAddress();
 // Two tabs would overwrite each other's fights.
 if (!SIM && navigator.locks) {

@@ -47,6 +47,9 @@
 .people li { align-items: baseline; padding: 8px 0; } .people li [role=switch] { align-self: flex-start; margin-top: 2px; } .people > ul { margin-top: 0; } .people li:first-child { border-top: 0; }
 .ways .icon { width: 1.2em; height: 1.2em; margin-right: 8px; vertical-align: -.24em; stroke-width: 2; }
 .next .add { min-width: 11.5em; }  /* room for the longer of its two names */
+/* The two desks of the emulator lie in one place, so the app under them does not move. */
+.desks { display: grid; } .desks > .opts { grid-area: 1 / 1; align-content: start; } .desks > .off { visibility: hidden; }
+.evening .wide { grid-column: 1 / -1; }
 .pages button:disabled { opacity: .45; cursor: default; }
 /* Names stay on one line everywhere on this page; only a really long one is cut, and is seen whole on hover. */
 .people li { gap: 7px; font-size: 15px; } .people li > i { width: 1.6em; } .people li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .people li b { min-width: 3.9em; font-size: 14px; }

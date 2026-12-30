@@ -167,7 +167,7 @@ try{
  {seed(11);room.options={speed:1,strays:'few',marks:'auto',log:3};ACTIONS['sim-new']();let k=0;while((room.q<4||!room.lines.some(x=>x.who==='host'&&x.text==='Старт'))&&k++<20000)advance(20);const kinds=()=>{render();const t=document.querySelector('.emu .say').textContent;return [/Ведущий/.test(t),/Сброс|Старт|кнопка/.test(t),/база: /.test(t)].map(Number).join('')};
  ok(kinds()==='111','all '+kinds());room.options.log=2;ok(kinds()==='110','keys '+kinds());room.options.log=1;ok(kinds()==='100','words '+kinds());ok(room.lines.some(x=>x.who==='host'&&x.text==='Старт'),'the host presses');
  room.options={speed:1,strays:'few',marks:'wait',log:2};ACTIONS['sim-new']();room.clear();render()}
- {const b=[...document.querySelectorAll('.emu .opts button:not(.help)')];ok(b.length===31&&b.every(x=>x.dataset.tip&&x.dataset.tip!=='undefined'),'every setting is explained '+b.length)}
+ {const b=[...document.querySelectorAll('.emu .opts:not(.evening) button:not(.help)')];ok(b.length===31&&b.every(x=>x.dataset.tip&&x.dataset.tip!=='undefined'),'every setting is explained '+b.length)}
  ok(usualMarks==='auto','the emulation marks by default');
  // the made-up questions: enough variety, no repeats in a theme, the right answer is not among the wrong ones
  {const seen=new Set();let n=0;for(let i=0;i<400;i++){const t=Questions.theme();for(const q of t.questions){n++;seen.add(q.text);if(q.wrong.includes(q.answer)||/undefined|  |,,/.test(q.text+q.answer+t.title))errs.push('question '+q.text)}if(new Set(t.questions.map(q=>q.answer)).size!==5)errs.push('answers '+t.title)}
