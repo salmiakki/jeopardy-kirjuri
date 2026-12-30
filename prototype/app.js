@@ -446,7 +446,7 @@ app.base = new (SIM ? Base : LiveBase)((e) => {
   // The player is not shown as answering any more, but the press can still be marked.
   if (e.type === 'buzz') app.buzzAt = SIM ? clock : performance.now();
   if (e.type === 'reset' && f && !f.started && f.fresh && (SIM ? clock : performance.now()) - app.buzzAt < 4900) { f.log.push({ type: 'tried', id: f.fresh }); replay(f); }
-  if (e.type === 'buzz' || e.type === 'start') synth?.cancel();  // the score is not read over the game
+  if (e.type === 'buzz' || e.type === 'start') { telling = null; synth?.cancel(); }  // the score is not read over the game
   if (e.type === 'start' && told.has(f)) told.get(f).fresh = false;
   if (e.type === 'buzz') app.lastBuzz = null;  // stays so if the fight is over and the press is not recorded
   if (e.type === 'buzz' || e.type === 'late') hits[e.seat] = performance.now();
@@ -533,6 +533,30 @@ function speak(text, sample = text, queue = false) {  // the sample tells the la
 // At the moments when everybody wants to know the score a button for it appears in the panel. It is read only when somebody presses:
 // the host usually comments on the answer first, and the app cannot know when that is over.
 let telling = null;
+// The browser's voice may hang: it takes the words and says nothing, without an error. Then it is woken up once,
+// and if that does not help, the host is told: silence alone explains nothing.
+let HUNG_MS = 1500;
+function tell(text, again = true) {
+  const said = speak(text, 'счёт');
+  if (!said) return toast('В этом браузере нет русского голоса, поэтому счёт не звучит. Его можно добавить в настройках системы');
+  let begun = false;
+  telling = said;
+  said.onstart = () => { begun = true; };
+  said.onend = () => { if (telling === said) telling = null; };
+  said.onerror = (e) => {
+    if (telling !== said) return;
+    telling = null;
+    if (!/^(canceled|interrupted)$/.test(e.error)) toast(`Голос браузера не сработал: ${e.error}`);
+  };
+  setTimeout(() => {
+    if (begun || telling !== said) return;
+    telling = null;
+    synth.cancel();
+    synth.resume();
+    if (again) tell(text, false);
+    else toast('Голос браузера не отвечает. Перезапустите браузер: после этого он обычно оживает');
+  }, HUNG_MS);
+}
 const appTalks = () => telling !== null && performance.now() < appSpeaksUntil;
 const told = new WeakMap();  // fight -> the question seen last, whether its moment is still on, and the scores read, by question
 const AFTER = ['', 'первой темы', 'двух тем', 'трёх тем', 'четырёх тем', 'пяти тем', 'шести тем', 'семи тем', 'восьми тем', 'девяти тем', 'десяти тем'];
@@ -612,12 +636,10 @@ const ACTIONS = {
   score: () => {
     if (!synth) return toast('Этот браузер не умеет говорить');
     const f = F(), s = told.get(f), words = scoreDue(f), score = scoreWords(f);
-    if (!words && (synth.speaking || synth.pending)) return synth.cancel();
+    if (!words && appTalks()) { telling = null; return synth.cancel(); }  // only the score itself is stopped, not the people of the emulation
     const same = words && size(f) - f.q === 1 && s.read[f.q - 1] === score;
-    const text = same ? 'Счёт не изменился.' : words ? `${words}. ${score}` : score, said = speak(text, 'счёт');
-    if (!said) return;
-    telling = said;
-    said.onend = said.onerror = () => { if (telling === said) telling = null; };
+    const text = same ? 'Счёт не изменился.' : words ? `${words}. ${score}` : score;
+    tell(text);
     logVoice(text);
     if (s) { s.fresh = false; s.read[f.q] = score; }
   },
