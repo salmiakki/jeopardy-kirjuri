@@ -85,7 +85,7 @@ function toast(text) {
 }
 
 // ---- One fight: everything is replayed from its log ----
-// log:   what the base said (start, buzz, timeout) and manual changes (next, goto, cut, drop,
+// log:   what the base said (start, buzz, timeout; with `stay` the question was not over) and manual changes (next, goto, cut, drop,
 //        shift = this question and all after it by one, manual = an answer without a buzz)
 // marks: buzz id -> result given by a person
 // moved: buzz id -> true if this answer ended its question
@@ -101,7 +101,7 @@ const marked = (mark) => ({ result: mark === 'maybe' ? 'no' : mark ?? '', maybe:
 
 function replay(f) {
   let q = 0, seenQ = 0, timed = false, closed = null;
-  Object.assign(f, { answers: [], strays: [], cut: [], journal: [], from: 0, dropped: new Set(), soft: null, fresh: null, started: false });
+  Object.assign(f, { answers: [], strays: [], cut: [], journal: [], from: 0, dropped: new Set(), soft: null, fresh: null, started: false, out: null });
   const seats = f.seats.filter(Boolean).length;
   const ignoreUnmarked = () => {
     for (const a of f.answers.filter(isOpen)) {
@@ -110,6 +110,7 @@ function replay(f) {
     }
     f.answers = f.answers.filter((a) => !isOpen(a));
   };
+  const nobody = () => { if (!f.answers.some((a) => a.slot === q)) f.journal.push({ q, text: 'никто не ответил', from: f.from }); };
   for (const [i, e] of f.log.entries()) {
     if (q !== seenQ) { seenQ = q; f.from = i; }  // where the current question begins in the log
     if (e.type === 'late') {
@@ -119,13 +120,15 @@ function replay(f) {
     }
     if (e.type !== 'buzz' && !(e.type === 'drop' && e.id !== f.soft?.id)) f.soft = null;
     if (['buzz', 'timeout', 'next', 'goto', 'cut'].includes(e.type) || (e.type === 'drop' && f.answers.some((a) => a.id === e.id && isOpen(a)))) ignoreUnmarked();
+    if (['start', 'goto', 'shift'].includes(e.type)) f.out = null;
     if (e.type === 'start') { f.started = timed = true; f.fresh = null; }
     else if (e.type === 'timeout') {
       if (!timed) continue;  // the question had been closed while its timer was running
-      if (!f.answers.some((a) => a.slot === q)) f.journal.push({ q, text: 'никто не ответил', from: f.from });
+      if (e.stay) { f.out = q; continue; }  // the host goes on by hand
+      nobody();
       q++;
     }
-    else if (e.type === 'next') { if (!f.moved[e.over]) q++; f.fresh = null; if (e.ended) timed = false; }
+    else if (e.type === 'next') { if (f.out === q) nobody(); if (!f.moved[e.over]) q++; f.fresh = null; if (e.ended) timed = false; }
     else if (e.type === 'goto') { q = e.q; f.fresh = null; closed = null; }
     else if (e.type === 'drop') {
       f.dropped.add(e.id);
@@ -230,7 +233,7 @@ function setMark(f, id, result) {
     toast(`Верный ответ на этот вопрос уже есть: ${f.seats[(other || now).seat]}`);
     return false;
   }
-  const isEnd = (e) => ['start', 'timeout', 'next'].includes(e.type) || ['ok', 'no', 'maybe'].includes(f.marks[e.id]);
+  const isEnd = (e) => ['start', 'timeout', 'next'].includes(e.type) && !e.stay || ['ok', 'no', 'maybe'].includes(f.marks[e.id]);
   const goneOn = f.log.slice(i + 1).some((e) => e.ended !== id && isEnd(e));
   const u = { f, id, prev, moved: f.moved[id], final: f.final[id] };
   undo.push(u);
@@ -349,12 +352,14 @@ function questionKey(code) {
 const mode = (f = F()) => (target(f) ? (target(f).again ? 'again' : 'answer') : app.base.state === 'running' ? 'timer' : 'idle');
 function allowed(name, f = F()) {
   const m = mode(f);
-  if (name === 'next') return f.q < size(f) && m === 'again';  // otherwise the question is changed with the arrows beside it
+  if (name === 'next') return f.q < size(f) && (m === 'again' || isOut(f));  // otherwise the question is changed with the arrows beside it
   return name === 'start' ? m === 'idle' || onlyTried(f) : name === 'stop' ? m === 'timer' : name === 'reset' ? Boolean(target(f)) : m === 'answer';
 }
 // Pressed before the fight, and the base has been reset since: most likely somebody only tried the button.
 const onlyTried = (f) => !f.started && Boolean(target(f)) && !f.fresh && !picked;
-const usual = (f) => ({ answer: onlyTried(f) ? 2 : 0, again: 1, timer: 0, idle: 1 }[mode(f)]);
+// The time is up and the question has stayed: Enter goes on instead of starting the timer again.
+const isOut = (f) => f.out !== null && f.out === f.q;
+const usual = (f) => ({ answer: onlyTried(f) ? 2 : 0, again: 1, timer: 0, idle: isOut(f) ? 0 : 1 }[mode(f)]);
 function moveChoice(step) {
   const names = CHOICES[mode()];
   let i = choice + step;
@@ -425,6 +430,7 @@ app.base = new (SIM ? Base : LiveBase)((e) => {
     if (e.type !== 'late') picked = null;
     if (e.type === 'buzz') { e.id = nextId++; app.lastBuzz = e.id; app.lastSeat = e.seat; }
     if (e.type === 'late') e.to = app.lastBuzz;
+    if (e.type === 'timeout' && !autoNext) e.stay = true;  // kept with the event, so the switch does not change the past
     const q = f.q;
     f.log.push(e);
     replay(f);
@@ -447,7 +453,17 @@ function check() {
   return { rows, score };
 }
 
+// Whether the end of the timer ends the question.
+let autoNext = true;
+try { autoNext = localStorage.getItem('kirjuri-auto-next') !== 'no'; } catch { /* yes */ }
+
 const ACTIONS = {
+  'auto-next': () => {
+    const f = F();
+    autoNext = !autoNext;
+    if (autoNext && f && f.status !== 'done' && isOut(f) && mode(f) === 'idle') addMove({ type: 'next', over: null });  // it is waiting just for this
+    try { localStorage.setItem('kirjuri-auto-next', autoNext ? 'yes' : 'no'); } catch { /* until the page is closed */ }
+  },
   view: (d) => { view = d.v; editing = false; },
   start: () => {
     if (locked('start')) return refuse('START', 'START');
@@ -562,7 +578,8 @@ const seatStats = (f, seat) => stats(f.answers.filter((a) => a.seat === seat));
 // ---- Rendering ----
 function renderTop() {
   const link = app.link?.state || ['--muted', 'База'], sheet = app.sheet?.state() || ['--muted', 'Таблица'], ready = app.sheet?.ready;
-  part('#links', `${SIM ? '<button data-act="open-link" class="fixed connected" title="База подключена" disabled>База ✓</button>' : `<button data-act="open-link" class="${app.link?.connected ? 'connected' : 'off'}" style="--c:var(${link[0]})" title="${esc(link[1])}" aria-label="${esc(link[1])}">${app.link?.connected ? 'База ✓' : 'Нет базы'}</button>`}
+  part('#links', `<button class="voice auto-next" data-act="auto-next" aria-pressed="${autoNext}" data-tip="${TIPS.next[autoNext ? 1 : 0]}" aria-label="Время вышло: сразу следующий вопрос">${icon('after')}<span>Время вышло → дальше</span></button>
+    ${SIM ? '<button data-act="open-link" class="fixed connected" title="База подключена" disabled>База ✓</button>' : `<button data-act="open-link" class="${app.link?.connected ? 'connected' : 'off'}" style="--c:var(${link[0]})" title="${esc(link[1])}" aria-label="${esc(link[1])}">${app.link?.connected ? 'База ✓' : 'Нет базы'}</button>`}
     <button data-act="open-link" style="--c:var(${sheet[0]})" ${ready ? '' : `data-tip="${TIPS.sheet}"`}>${ready ? esc(sheet[1]) : '<s>Таблица</s>'}</button>`);
   const on = app.link?.connected;
   $('#base-btn').textContent = on ? 'Отключить' : 'Подключить базу';
@@ -589,6 +606,7 @@ const ICONS = {
   undo: '<path d="M9 5L4 10l5 5"/><path d="M4 10h10a5.5 5.5 0 0 1 0 11h-3"/>',
   cut: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
   finish: '<path d="M5 21V4h13l-3 4.5 3 4.5H5"/>',
+  after: '<circle cx="9" cy="13.5" r="6.5"/><path d="M9 10v3.5l2.2 1.500M7 3.500h4M18.500 9l3.500 4.500-3.500 4.500"/>',
   edit: '<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/>',
 };
 const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -684,8 +702,8 @@ function floorHtml(f) {
   }
   const running = state === 'running', first = firstHalf(f);
   // The number is that of the question whose time is up; the new one is shown on the left.
-  const timeUp = news.withTimer || state === 'timeout' && !news.past, moved = movedOn();
-  const title = running ? '<span id="clock"></span>' : timeUp ? (moved ? `<span class="said">За ${VALUES[news.was % 5]} время вышло. <span class="then ${first ? 'later' : ''}">${f.q % 5 ? 'Следующий…' : 'Новая тема'}</span></span>` : '<span class="said">Время вышло</span>') : !moved ? '' : f.q % 5 ? 'Следующий вопрос' : 'Новая тема';
+  const timeUp = isOut(f) || news.withTimer || state === 'timeout' && !news.past, moved = movedOn();
+  const title = running ? '<span id="clock"></span>' : timeUp ? (moved && !isOut(f) ? `<span class="said">За ${VALUES[news.was % 5]} время вышло. <span class="then ${first ? 'later' : ''}">${f.q % 5 ? 'Следующий…' : 'Новая тема'}</span></span>` : '<span class="said">Время вышло</span>') : !moved ? '' : f.q % 5 ? 'Следующий вопрос' : 'Новая тема';
   let note = '';
   if (a) {
     note = `<i class="tag" ${seatStyle(a.seat)}>${esc(shortName(f, a.seat))}</i> ещё не отмечен`;
@@ -913,6 +931,7 @@ const TIPS = {
   undo: 'Отменить последнее действие: отметку, исправление или переход. Можно нажать несколько раз.',
   cut: 'Вопрос не считается ни для кого: все плюсы и минусы за него убираются. Например, если вопрос оказался с ошибкой.',
   edit: 'Исправить имена игроков или номер боя.',
+  next: ['Выключено. Когда отсчёт закончился, вопрос остаётся. К следующему переходите сами: Enter или Shift + →. Нажмите, чтобы переходил сам.', 'Когда отсчёт закончился, текущим сразу становится следующий вопрос. Нажмите, чтобы переходить самому.'],
 };
 function renderFight() {
   const f = F();

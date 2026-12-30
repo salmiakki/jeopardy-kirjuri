@@ -309,6 +309,11 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 .lates i { font-style: normal; font-weight: 600; }
 @media (max-width: 1000px) { .lates { width: 92px; margin-left: 0; font-size: 13px; grid-template-columns: auto auto; gap: 1px 6px; } .lates span { display: none; } .floor.p .who { gap: 10px; } }
 @media (max-width: 750px) { .floor.p .who { font-size: 21px; } }
+/* Whether the end of the timer ends the question: beside the voice, only the icon where it is narrow or a minus waits. */
+.links .auto-next[aria-pressed=false] span { text-decoration: line-through; } .links .auto-next .icon { width: 18px; height: 18px; }
+.top:has(.doubt) .links .auto-next span { display: none; }
+@media (max-width: 1000px) { .links .auto-next .icon { display: block; } }
+.links .auto-next[aria-pressed=false] .icon { opacity: .6; }
 @media (max-width: 1290px) { .top:has(.doubt) .links .auto-next { display: none; } } @media (max-width: 1100px) { #fhead .quiet > span { display: none; } #fhead .quiet .icon { margin-right: 6px; } }
 @media (max-width: 1100px) { .top:has(.doubt) .links .voice { display: none; } }
 .protocol sub { font-size: .72em; line-height: 0; vertical-align: -.28em; margin-left: 1px; }
