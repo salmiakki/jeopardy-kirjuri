@@ -23,12 +23,29 @@ const size = (f) => f.themes * VALUES.length;  // questions in the fight
 // Themes that cannot be removed: already played or being played now.
 const usedThemes = (f) => Math.max(1, Math.ceil(f.q / 5), ...f.answers.map((a) => Math.floor((a.q ?? 0) / 5) + 1));
 
-const [LITTLE_MY, MOOMINMAMMA, SNUFKIN, MOOMINPAPPA, MOOMIN, TOO_TICKY, SNORKMAIDEN, SNIFF] = ['Малышка Мю', 'Муми-мама', 'Снусмумрик',
-  'Муми-папа', 'Муми-тролль', 'Туу-тикки', 'Фрёкен Снорк', 'Снифф'];
+const [LITTLE_MY, MOOMINMAMMA, SNUFKIN, MOOMINPAPPA, MOOMIN, HEMULEN, SNORKMAIDEN, SNIFF] = ['Малышка Мю', 'Муми-мама', 'Снусмумрик',
+  'Муми-папа', 'Муми-тролль', 'Хемуль', 'Фрёкен Снорк', 'Снифф'];
 // sheet: { id, name, tab, tabs } of the chosen Google spreadsheet
 // There is always a fight: the page opens ready to play, with names to replace.
-const firstFight = () => fight(SNUFKIN, LITTLE_MY, MOOMIN, SNORKMAIDEN);
+// While developing: made-up people, two of them with the same first name.
+const PEOPLE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !globalThis.KIRJURI_MOOMINS;
+const firstFight = () => (PEOPLE ? fight('Саша Рябинина', 'Саша Клёнов', 'Екатерина Ольховская', 'Игорь Тихонов') : fight(SNUFKIN, LITTLE_MY, MOOMIN, SNORKMAIDEN));
+// These are not a first and a last name.
+const WHOLE = [LITTLE_MY, MOOMINMAMMA, SNUFKIN, MOOMINPAPPA, MOOMIN, HEMULEN, SNORKMAIDEN, SNIFF];
 let T = { fights: [firstFight()], sheet: null };
+
+// ---- Names: "Саша Рябинина" is just "Саша", unless another player of the fight has the same first name ----
+const plain = (s) => s.trim().toLowerCase().replaceAll('ё', 'е');
+const sameName = (a, b) => plain(a) === plain(b);
+function shortName(f, seat, spoken = false) {
+  const name = f.seats[seat], [first, ...rest] = name.split(' ');
+  if (!rest.length || WHOLE.includes(name)) return name;
+  const twins = f.seats.filter((x, i) => x && i !== seat && !WHOLE.includes(x) && sameName(x.split(' ')[0], first));
+  if (!twins.length) return first;
+  // An initial is enough to read, but aloud the whole name is clearer.
+  const last = rest.join(' '), others = twins.map((x) => x.slice(x.indexOf(' ') + 1 || x.length));
+  return spoken || others.some((x) => sameName(x[0] || '', last[0])) ? name : `${first} ${last[0]}.`;
+}
 
 // ---- Kept on this computer after every change ----
 const STORE = 'kirjuri', KEPT = ['n', 'seats', 'themes', 'status', 'log', 'marks', 'moved', 'at', 'final', 'sent'];
@@ -555,7 +572,7 @@ const sentText = (f) => (!app.sheet?.ready ? '' : !f.sent ? 'в таблицу �
 const secs = (ms) => `${(ms / 1000).toFixed(2).replace('.', ',')} с`;
 // Close finishes in milliseconds; from a second on the exact number does not matter.
 const behind = (ms) => (ms < 1000 ? `+${Math.round(ms)} мс` : `+${(ms / 1000).toFixed(1).replace('.', ',')} с`);
-const lateList = (f, a) => (a.late || []).map((x) => `${esc(f.seats[x.seat])} ${behind(x.behind)}`);
+const lateList = (f, a) => (a.late || []).map((x) => `${esc(shortName(f, x.seat))} ${behind(x.behind)}`);
 // Line icons, 24 × 24.
 const ICONS = {
   ok: '<path d="M4 12.5l5.5 5.5L20 6.5"/>',
@@ -602,13 +619,13 @@ function doubtHtml(f) {
   if (!a) return '';
   const button = (res, text) => `<button class="${res}" data-act="decide" data-id="${a.id}" data-r="${res}">${icon(res)}${text}</button>`;
   return `<div class="doubt" ${seatStyle(a.seat)}><span><small>Пока минус${rest.length ? `, ещё ${rest.length}` : ''}</small>
-    <b>${esc(f.seats[a.seat])}</b>, тема ${Math.floor(a.q / 5) + 1}, ${a.value}</span>${button('ok', 'Верно')}${button('no', 'Неверно')}</div>`;
+    <b>${esc(shortName(f, a.seat))}</b>, тема ${Math.floor(a.q / 5) + 1}, ${a.value}</span>${button('ok', 'Верно')}${button('no', 'Неверно')}</div>`;
 }
 
 function noteFor(f, a) {
   const b = before(f, a);
   return (a.again ? 'На этот вопрос уже есть ответ этого игрока' : a.ms ? `${secs(a.ms)} после START` : '')
-    + (b ? ` <button data-act="pick" data-id="${b.id}">До этого без отметки: ${esc(f.seats[b.seat])}</button>` : '');
+    + (b ? ` <button data-act="pick" data-id="${b.id}">До этого без отметки: ${esc(shortName(f, b.seat))}</button>` : '');
 }
 
 function floorHtml(f) {
@@ -630,7 +647,7 @@ function floorHtml(f) {
   const title = running ? '<span id="clock"></span>' : state === 'timeout' ? 'Время вышло' : f.started ? '' : 'Бой не начался';
   let note = '';
   if (a) {
-    note = `<i class="tag" ${seatStyle(a.seat)}>${esc(f.seats[a.seat])}</i> ещё не отмечен`;
+    note = `<i class="tag" ${seatStyle(a.seat)}>${esc(shortName(f, a.seat))}</i> ещё не отмечен`;
   }
   return bar(running ? 'running' : '', '', where(Math.min(f.q, size(f) - 1)), title, note) + answersHtml(f);
 }
@@ -736,7 +753,7 @@ function logHtml(f) {
   const html = groups.reverse().map((g, i) => {
     if (g.q === null) return `<section class="line">${g.chips.join('')}</section>`;
     const canEdit = f.status !== 'done', from = g.from ?? null, theme = Math.floor(g.q / 5);
-    const strays = g.strays.size ? `<p>Левые нажатия: ${[...g.strays].map(([seat, n]) => esc(f.seats[seat]) + (n > 1 ? ` ×${n}` : '')).join(', ')}</p>` : '';
+    const strays = g.strays.size ? `<p>Левые нажатия: ${[...g.strays].map(([seat, n]) => esc(shortName(f, seat)) + (n > 1 ? ` ×${n}` : '')).join(', ')}</p>` : '';
     const move = canEdit && f.answers.some((a) => a.q === g.q) ? `<label>Это был вопрос <select data-q="${g.q}">${[...Array(size(f)).keys()].map((q) => `<option value="${q}" ${q === g.q ? 'selected' : ''}>${label(q)}</option>`).join('')}</select></label>` : '';
     const shift = canEdit && from !== null ? `<span class="shift">Этот вопрос и все после него: <button data-act="shift" data-by="-1" data-from="${from}" ${g.q ? '' : 'disabled'}>${icon('prev')}на один раньше</button>
       <button data-act="shift" data-by="1" data-from="${from}">на один позже${icon('next')}</button></span>` : '';
@@ -861,7 +878,6 @@ function renderFight() {
 function showClock() { if (!SIM && app.base.state !== 'running') return; const c = $('#clock'); if (c) c.textContent = Math.ceil(app.base.left / 1000); }
 
 // ---- The form: a new fight, or the names and number of this one ----
-const sameName = (a, b) => a.trim().toLowerCase().replaceAll('ё', 'е') === b.trim().toLowerCase().replaceAll('ё', 'е');
 function setupHtml() {
   const f = editing ? F() : null, last = T.fights.at(-1), seats = (f || last).seats;
   const names = [...new Set(T.fights.flatMap((x) => x.seats).filter(Boolean))].sort();
@@ -882,7 +898,7 @@ document.addEventListener('submit', (e) => {
   const seats = [0, 1, 2, 3].map((i) => d.get(`p${i}`).trim().replace(/\s+/g, ' ')), named = seats.filter(Boolean);
   if (!named.length) return toast('Нужен хотя бы один игрок');
   const twin = named.find((p, i) => named.some((x, k) => k < i && sameName(x, p)));
-  if (twin) return toast(`Игрок указан дважды: ${twin}`);
+  if (twin) return toast(`Два игрока записаны одинаково: ${twin}. Добавьте одному фамилию или букву, чтобы их различать.`);
   if (app.sheet?.ready && T.fights.some((x) => x !== f && x.n === n)) return toast(`${n} бой уже есть`);
   if (f) {
     const lost = f.seats.find((p, i) => p && !seats[i] && f.log.some((x) => x.seat === i));
