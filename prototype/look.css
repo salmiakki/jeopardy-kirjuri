@@ -52,8 +52,6 @@ body:has(.c:focus, button:focus-visible) .answers .chosen kbd { background: #171
 .emu .sim { flex: 1; border: 0; border-radius: 0; padding: 0; margin: 0; } .emu .controls { gap: 14px; flex-wrap: nowrap; }
 .emu button, .emu .primary { font: inherit; background: #0d0e0d; color: #dfe3da; border: 1px solid #5d6459; border-radius: 0; padding: 7px 11px; box-shadow: none; white-space: nowrap; }
 .emu button[aria-pressed=true] { background: #dfe3da; color: #0d0e0d; } .emu kbd { background: none; color: inherit; border: 0; padding: 0; min-width: 0; }
-.emu .say { min-width: 0; margin-left: 8px; height: 38px; } .emu .say p, .emu .say p:first-child { font-size: 13px; line-height: 19px; color: #8b9286; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .emu .say p:first-child, .emu .say b { color: #dfe3da; }
-.emu .opts { position: relative; flex: none; } .emu .opts summary { padding: 8px 0; color: inherit; font-size: 13px; } .emu .opts > div { position: absolute; left: 0; top: 34px; width: 470px; margin: 0; padding: 14px; background: #0d0e0d; border: 1px solid #5d6459; }
 .emu .report { border-color: #5d6459; color: #dfe3da; } .emu .report .hint { font-size: 13px; color: inherit; }
 .border { display: flex; align-items: center; gap: 12px; height: 26px; padding: 0 24px; background: #dfe3da; color: #0d0e0d; font: 600 13px/1 ui-monospace, "SF Mono", Consolas, monospace; } .border::before { content: "↓"; }
 
@@ -259,6 +257,17 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 /* Numbers line up on the right; the values stay in the middle of their square cells */
 .protocol .part, .protocol .vals .part, .protocol .total, .protocol .vals .total { text-align: right; padding-right: 7px; }
 .stats :is(th, td):not(:first-child) { text-align: right; padding-inline: 10px; } .stats table { width: auto; }
+/* The emulator: the settings under its buttons, beside them the log, the newest line at the bottom. A fixed height, so that the app below does not jump */
+.emu .controls { flex: 1; display: flex; align-items: stretch; gap: 24px; } .emu .remote { flex: none; } .emu .remote > p { display: flex; gap: 8px; margin: 0 0 8px; }
+.emu .opts { display: grid; gap: 3px; } .emu .opts > div { margin: 0; gap: 0; flex-wrap: nowrap; } .emu .swap { gap: 0; } .emu .swap span { width: 122px; margin: 0; color: #a9b0a4; font-size: 12px; } .emu .swap button { padding: 1px 8px 2px; font-size: 12px; margin-right: -1px; }
+.emu .say { flex: 1; min-width: 0; margin: 0; height: 208px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #474c43 transparent; font: 14px/1.4 "Golos Text", "Segoe UI", system-ui, sans-serif; border-left: 1px solid #474c43; cursor: text; }
+.emu .say > div { padding: 1px 0 1px 14px; } .emu .say .words { color: #d6dacf; } .emu .say b { color: #f0f3ea; margin: 0; }
+.emu .say .event { font: 12px/1.6 ui-monospace, "SF Mono", Consolas, monospace; color: #8b9286; } .emu .say .note { color: #8b9286; }
+.emu .say kbd { border: 1px solid #6b7266; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 11px; line-height: 1.2; color: #dfe3da; }
+.emu .say .seat-no { font-size: 10px; padding: 3px 4px; margin-right: 1px; vertical-align: 1px; } .emu .say .waits { color: #0d0e0d; background: #dfe3da; width: fit-content; margin-left: 14px; padding: 0 8px; font-weight: 600; }
+.emu .say ::selection { background: #4f7fb8; color: #fff; }
+@media (max-width: 1000px) { .emu { flex-wrap: wrap; padding-inline: 14px; gap: 6px 18px; } .emu .sim { order: 1; flex: 1 0 100%; } .emu > a { margin-left: auto; padding-top: 8px; } .emu .controls { flex-direction: column; gap: 8px; } .emu .opts { grid-template-columns: repeat(2, max-content); gap: 3px 22px; }
+  .emu .say { flex: none; height: 134px; border: 0; } .emu .say > div { padding-left: 0; } .emu .say .waits { margin-left: 0; padding-left: 8px; } }
 .protocol .total, .protocol .vals .total { padding-right: 16px; }
 /* No lines around the empty corners above the names and above the total */
 .protocol { border-top: 0; } .protocol .vals > :is(:first-child, :last-child) { border-top: 0; }
@@ -277,17 +286,33 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 }
 @media (max-width: 720px) { .proto { display: none; } }
 @media (max-width: 1280px) { .top:has(.doubt) .brand, #fhead .doubt button span { display: none; } #fhead .doubt button .icon { margin: 0; } }
+.emu [data-tip]::after { left: 0; right: auto; top: calc(100% + 6px); } .emu [data-tip]:hover { z-index: 6; }
+@media (max-width: 1000px) { .emu .swap { position: relative; } .emu .swap:hover { z-index: 6; } .emu .swap [data-tip] { position: static; } }  /* tips begin where the row does, so they stay in the window */
+/* Pressed by the emulation: down, bright, with a ring, also when the button has already done its work */
+.answers button.pushed, .answers button.pushed:disabled, .doubt button.pushed { transform: translateY(3px); filter: brightness(1.45) saturate(1.15); color: #fff; box-shadow: 0 0 0 3px #f0f3ea, inset 0 3px 8px rgb(0 0 0 / .45); opacity: 1; }
+.answers button.pushed kbd { opacity: 1; }
+.answers button.pushed, .doubt button.pushed { animation: push .5s ease-out; }
+@keyframes push { 0% { transform: none; } 25% { transform: translateY(5px) scale(.95); } 60% { transform: translateY(5px) scale(.95); } 100% { transform: translateY(3px); } }
+#tap { position: fixed; z-index: 25; pointer-events: none; }
+#tap i { position: absolute; inset: 0; border: 4px solid #fff; border-radius: 10px; opacity: 0; animation: tap-ring .8s ease-out .12s; } #tap i + i { animation-delay: .3s; }
+#tap b { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px; border-radius: 50%; background: rgb(255 255 255 / .55); border: 3px solid #fff; box-shadow: 0 2px 10px rgb(0 0 0 / .5); opacity: 0; animation: tap-dot .7s ease-out; }
+@keyframes tap-ring { from { opacity: 1; inset: 0; } to { opacity: 0; inset: -22px; border-radius: 28px; } }
+@keyframes tap-dot { 0% { opacity: 0; transform: scale(2); } 20% { opacity: 1; transform: scale(.8); } 55% { opacity: 1; transform: scale(.8); } 100% { opacity: 0; transform: scale(1.5); } }
+@media (prefers-reduced-motion: reduce) { .answers button.pushed, .doubt button.pushed, #tap i, #tap b { animation: none; } #tap i:first-child { opacity: 1; inset: -5px; } }
+.emu .say .event .seat-no { background: none; color: inherit; box-shadow: inset 0 0 0 1px #6b7266; }
 /* In a real game the state of the base takes its place here too */
 @media (max-width: 1200px) { .top:has([data-act=open-link] + [data-act=open-link]) #fhead .quiet > span { display: none; } }
 @media (max-width: 1000px) {
   .links .voice i, .links .voice .icon { display: none; } .links .voice u { display: inline; } .links .voice { gap: 0; padding-inline: 8px; }  /* the speaker is on the score button */
   .top:has(.doubt) [data-act=open-link] + [data-act=open-link] { display: none; }
 }
+.emu .swap output { min-width: 44px; text-align: center; font-size: 12px; color: #dfe3da; } .emu .swap button:disabled { opacity: .4; }
 .seats { grid-template-columns: repeat(4, minmax(min-content, 1fr)) auto !important; }  /* no card is narrower than its surname */
 /* After the fourth player: the score aloud, flat like the cards, with a line of no player's colour */
 .seats .aloud { align-self: stretch; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 4px 12px 8px; font-size: 15px; font-weight: 500; color: #b9b7b0; background: none; border: 0; border-bottom: 3px solid #45474c; border-radius: 0; box-shadow: none; }
 .seats .aloud:hover { color: var(--text); border-color: #7b7d82; } .seats .aloud:active { color: #fff; border-color: var(--text); } .seats .aloud .icon { width: 19px; height: 19px; } .seats .aloud[data-tip]::after { left: auto; right: 0; }
 @media (max-width: 1000px) { .seats .aloud { padding: 2px 8px 4px; } .seats { gap: 6px; } .seats .aloud span { display: none; } }
+.emu .swap:is(.from, .by-marks), .emu .swap:has([data-act=sim-loop]) { grid-column: 1 / -1; }
 .links .fixed:disabled { opacity: 1; color: var(--text); cursor: default; }
 .log .whole { margin: 0; } .log .whole > summary { color: var(--muted); }
 .links .voice { white-space: pre; }
@@ -303,10 +328,16 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 /* narrow: the sheet does not work yet, so it gives its place to the base, which is never cut short */
 @media (max-width: 900px) { .links button:has(> s) { display: none; } .links .voice { margin-right: 2px; padding-inline: 7px; } .links .connected, .links .off { flex: none; max-width: none; } }
 @media (max-width: 720px) { .top { gap: 6px; } .top #fhead .quiet kbd { display: none; } }
+
+/* the question mark beside the modes: the explanation opens on hover and stays after a click */
+.emu .swap.by-marks { position: relative; } .emu .swap .help { width: 20px; height: 20px; padding: 0; margin-left: 9px; border-radius: 50%; border-color: #8b9186; line-height: 1; font-weight: 700; } .emu .swap .help:hover, .emu .swap .help[aria-expanded=true] { background: #dfe3da; color: #14160f; }
+.emu .helpbox { display: none; position: absolute; z-index: 7; left: 122px; top: calc(100% + 8px); width: 430px; max-width: calc(100vw - 150px); margin: 0; padding: 12px 15px; border-radius: 6px; background: #e6e3da; color: #1e1f21; font: 14px/1.4 var(--font, system-ui); box-shadow: 0 6px 20px rgb(0 0 0 / .5); }
+.emu .help:hover + .helpbox, .emu .help:focus-visible + .helpbox, .emu .helpbox.open { display: block; } .helpbox dt { font-weight: 700; } .helpbox dd { margin: 1px 0 9px; } .helpbox dd:last-child { margin: 1px 0 0; }
 /* a changed score rolls over */
 .s b { display: inline-block; position: relative; font-weight: inherit; } .s:has([data-was]) { display: inline-block; overflow-x: visible; overflow-y: clip; }
 .s [data-was] { animation: roll .42s cubic-bezier(.2,.8,.2,1); } .s [data-was]::before { content: attr(data-was); position: absolute; right: 0; bottom: 100%; }
 @keyframes roll { from { transform: translateY(100%); } to { transform: none; } }
+.one-of { display: inline-grid; } .one-of > span { grid-area: 1 / 1; visibility: hidden; } .one-of > .now { visibility: visible; } .emu .remote button:disabled { opacity: .4; }
 /* what was won above what was lost; the widths are kept, so the name never moves */
 .seat .sc { font-variant-numeric: tabular-nums; }
 @media (min-width: 1001px) { .seat .sc { align-items: center; } .seat .s { min-width: 3ch; } .seat .sc small { display: grid; min-width: 4ch; line-height: 1.2; text-align: right; } }
@@ -330,6 +361,7 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 .top:has(.doubt) .links .auto-next span { display: none; }
 @media (max-width: 1000px) { .links .auto-next .icon { display: block; } }
 .links .auto-next[aria-pressed=false] .icon { opacity: .6; }
+.where button.pushed { filter: brightness(1.45); box-shadow: 0 0 0 3px #f0f3ea; }
 @media (max-width: 1290px) { .top:has(.doubt) .links .auto-next { display: none; } } @media (max-width: 1100px) { #fhead .quiet > span { display: none; } #fhead .quiet .icon { margin-right: 6px; } }
 @media (max-width: 1100px) { .top:has(.doubt) .links .voice { display: none; } }
 .protocol sub { font-size: .72em; line-height: 0; vertical-align: -.28em; margin-left: 1px; }

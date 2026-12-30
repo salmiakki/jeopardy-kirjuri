@@ -238,6 +238,7 @@ function setMark(f, id, result) {
   const u = { f, id, prev, moved: f.moved[id], final: f.final[id] };
   undo.push(u);
   f.marks[id] = result;
+  if (SIM && now) room.note('key', 'app', { ok: `Верно +${now.value}`, no: `Неверно −${now.value}`, maybe: 'Пока −' }[result] || 'Отметка снята').seat = now.seat;
   if (picked === id) picked = null;
   const minus = prev === 'no' || prev === 'maybe';
   if (result === 'ok' && minus) {
@@ -264,6 +265,7 @@ const doubts = (f) => f.answers.filter((a) => a.maybe && a.q !== null).sort((a, 
 function addMove(e, at = F().log.length) {
   const f = F();
   if (f.status === 'done') return;
+  if (SIM && e.type === 'drop') room.note('key', 'app', 'Ой').seat = [...f.answers, ...f.strays].find((a) => a.id === e.id)?.seat;
   f.log.splice(at, 0, e);
   undo.push({ f, event: e });
   return commit(f);
@@ -389,7 +391,27 @@ function pressButton(i) {
 const hits = [-1e9, -1e9, -1e9, -1e9];
 const app = {
   lastBuzz: null, lastSeat: null, target: (f) => target(f), setMark: (...a) => { setMark(...a); render(); }, changed: () => render(),
+  drop: (f, id) => { if (f === F() && target(f)?.id === id) { addMove({ type: 'drop', id }); if (app.lastBuzz === id && app.base.state === 'answering') app.base.reset(); render(); } },
+  next: () => { ACTIONS.step({ by: 1 }); render(); }, score: () => { ACTIONS.score(); render(); }, scoreDue: (f) => scoreDue(f), isOut: (f) => isOut(f),
+  // The emulation presses a button of the app: it is shown pressed for a moment.
+  push: (name) => { if (room.skipping) return; pushed = name; clearTimeout(app.up); app.up = setTimeout(() => { pushed = null; render(); }, PUSH_MS); render(); showTap(); },
 };
+let pushed = null;
+const PUSH_MS = 700;
+// A finger over the pressed button. It lies above the page, so it plays to the end even if the button changes meanwhile.
+function showTap() {
+  const button = $('.answers .pushed, .doubt .pushed, .where .pushed, .hint-score.pushed');
+  $('#tap')?.remove();
+  if (!button) return;
+  const r = button.getBoundingClientRect(), tap = document.createElement('div');
+  tap.id = 'tap';
+  tap.setAttribute('aria-hidden', 'true');
+  tap.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+  tap.innerHTML = '<i></i><i></i><b></b>';
+  document.body.append(tap);
+  setTimeout(() => tap.remove(), 1100);
+}
+const isPushed = (key) => key === pushed;
 // Follows the real base by the lines of its log. The base does not report presses
 // after the first one, and older firmware takes no commands; what needs that is shown with the 🔧 mark.
 class LiveBase {
@@ -419,6 +441,7 @@ const locked = (name) => !app.base.can.commands && (name === 'start' || name ===
 
 app.base = new (SIM ? Base : LiveBase)((e) => {
   const f = F();
+  if (SIM) room.onBase(e);
   // Before the fight people try their buttons, and the host resets the base at once, earlier than it does by itself.
   // The player is not shown as answering any more, but the press can still be marked.
   if (e.type === 'buzz') app.buzzAt = SIM ? clock : performance.now();
@@ -489,23 +512,28 @@ function voiceFor(name) {
   const all = synth.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang));
   return [lang, all.find((v) => v.localService)];  // those from the internet are late and may hang
 }
-function announce(name) { return voice.mode !== 'off' && synth ? speak(name) : undefined; }
+function announce(name) { return !room.skipping && voice.mode !== 'off' && synth ? speak(name) : undefined; }
+const logVoice = (text) => { if (SIM) room.note('say', 'voice', text); };  // what the app says, in the log of the emulation
 function sayWho(f, seat) {
   const name = shortName(f, seat, true);
-  announce(name);
+  if (announce(name)) logVoice(name);
 }
+let appSpeaksUntil = 0;  // about when the app itself will have finished talking
+const appSpeaks = () => appSpeaksUntil;
 function speak(text, sample = text, queue = false) {  // the sample tells the language
   const [lang, found] = voiceFor(sample), words = new SpeechSynthesisUtterance(text);
   if (!found && synth.getVoices().length) return;  // better silent than with a voice for another language
   words.lang = found?.lang || lang;
   if (found) words.voice = found;
   if (!queue && (synth.speaking || synth.pending)) synth.cancel();  // only the last one matters
+  appSpeaksUntil = performance.now() + 1000 + text.length * 110;
   synth.speak(words);
   return words;
 }
 // At the moments when everybody wants to know the score a button for it appears in the panel. It is read only when somebody presses:
 // the host usually comments on the answer first, and the app cannot know when that is over.
 let telling = null;
+const appTalks = () => telling !== null && performance.now() < appSpeaksUntil;
 const told = new WeakMap();  // fight -> the question seen last, whether its moment is still on, and the scores read, by question
 const AFTER = ['', 'первой темы', 'двух тем', 'трёх тем', 'четырёх тем', 'пяти тем', 'шести тем', 'семи тем', 'восьми тем', 'девяти тем', 'десяти тем'];
 function moment(f) {
@@ -534,6 +562,35 @@ function scoreWords(f) {
   return all.map((x, i) => words(x, all[i - 1]?.n)).join('.\n\n') + '.';  // a new line is a longer pause than a full stop
 }
 
+// Where the emulation may begin: the question the host is about to read.
+const POINTS = {
+  first: () => 0,
+  middle: (f) => Math.floor(f.themes / 2) * 5 + (f.themes > 1 ? 2 : 0),
+  theme: (f) => Math.floor(f.themes / 2) * 5,
+  themeEnd: (f) => (f.themes > 2 ? 9 : 4),  // after the second theme the score is offered in both modes
+  last: (f) => size(f) - 2,
+};
+// Plays the fight up to that question at once: unseen, unheard, and marked by the emulation.
+function skipTo(f, q) {
+  const options = room.options;
+  room.options = { ...options, speed: 1, sound: 'no', marks: 'auto' };
+  room.skipTo = q;
+  room.skipping = true;
+  for (let i = 0; room.skipping && !room.finished && i < 50000; i++) advance(100);
+  room.skipping = false;
+  room.options = options;
+  hits.fill(-1e9);
+  told.set(f, { q: f.q - 1, fresh: false, read: {} });  // the button appears here as if the fight had been watched
+}
+
+// Begins again at once, but does not run if nothing was running.
+function anew() {
+  const runs = room.tasks.length > 0 && room.playing;
+  ACTIONS['sim-new']();
+  room.playing = runs;
+  room.ready = !runs;  // waits for its first run
+}
+
 const ACTIONS = {
   voice: () => {
     if (!synth) return toast('Этот браузер не умеет говорить');
@@ -542,7 +599,7 @@ const ACTIONS = {
     if (voice.mode === 'off') return synth.cancel();
     // Not a name: that would sound as if somebody had pressed.
     const sample = `Имя: ${VOICE[voice.mode][1]}`;
-    speak(sample);
+    if (speak(sample)) logVoice(sample);
     if (voice.mode === 'many') return SIM ? undefined : toast('🔧 Этот режим пока молчит: база не сообщает, кто нажал следом. Нужна новая прошивка.');
     const name = shortName(F(), F().seats.findIndex(Boolean), true);
     if (synth.getVoices().length && !voiceFor(name)[1]) toast('На этом компьютере нет голоса для этого языка, поэтому имена не звучат. Его можно добавить в настройках системы');
@@ -561,6 +618,7 @@ const ACTIONS = {
     if (!said) return;
     telling = said;
     said.onend = said.onerror = () => { if (telling === said) telling = null; };
+    logVoice(text);
     if (s) { s.fresh = false; s.read[f.q] = score; }
   },
   'auto-next': () => {
@@ -604,12 +662,14 @@ const ACTIONS = {
   step: (d) => {
     const f = F(), by = +d.by;
     turned.byHand = true;
+    if (SIM && f.status !== 'done') room.note('key', 'app', by > 0 ? 'Следующий вопрос' : 'Предыдущий вопрос');
     if (by > 0 && !target(f)) addMove({ type: 'next', over: null }); else setQuestion(f.q + by);
   },
   goto: (d) => {
     const f = F(), q = +d.q;
     if (q === f.q) return;
     turned.byHand = true;
+    if (SIM && f.status !== 'done') room.note('key', 'app', `${themeName(q)}, ${VALUES[q % 5]}`);
     setQuestion(q);
   },
   cut: () => { addMove({ type: 'cut' }); toast('Вопрос снят, очки за него убраны'); },
@@ -630,7 +690,7 @@ const ACTIONS = {
     replay(u.f);
   },
   'sim-play': () => {
-    if (room.tasks.length) { room.playing = !room.playing; return; }
+    if (room.tasks.length) { room.playing = !room.playing; room.ready = false; if (!room.playing) room.hush(); return; }
     ACTIONS['sim-new']();
   },
   'sim-new': () => { logOpen.clear();
@@ -641,8 +701,20 @@ const ACTIONS = {
     undo = [];
     app.base.set('idle');
     room.begin(F());
+    room.ready = false;
+    const from = room.loop === 'theme' ? 'themeEnd' : room.loop ? 'first' : room.from;
+    if (from !== 'start') skipTo(F(), POINTS[from](F()));
   },
-  'sim-set': (d) => { room.options[d.k] = d.k === 'speed' ? +d.v : d.v; },
+  // Where to begin, or a situation to repeat: one or the other.
+  'sim-from': (d) => { room.from = d.v; room.repeat(null); anew(); },
+  'sim-loop': (d) => { room.repeat(d.v); anew(); },
+  'sim-help': () => { simHelp = !simHelp; },
+  'sim-time': (d) => { app.base.setLimit(app.base.limit + +d.by); },
+  'sim-set': (d) => {
+    if (d.k === 'strays') room.straysBefore = null;  // chosen by hand, so it stays
+    room.options[d.k] = /^(speed|log)$/.test(d.k) && d.v !== 'slow' ? +d.v : d.v;
+    if (!room.loud) mouth.hush();
+  },
   open: (d) => { if (+d.i !== current) room.clear(); current = +d.i; undo = []; picked = null; view = 'fight'; editing = false; },
   finish: () => {
     F().themes = usedThemes(F());  // ended early: drop the themes nobody played
@@ -730,7 +802,7 @@ function bigButton(key, f, text, kbds, attrs) {
   const off = locked(key), chosen = isChosen(key, f) && !off;
   // Not available without a base that takes commands: marked, can be pressed, and a toast says so.
   if (off) return `<button class="${key} todo" ${attrs.replace(/ data-tip="[^"]*"/, '')} data-fast><b>${icon(key)}${text}</b><span><kbd>${kbds[0]}</kbd> 🔧 с пульта</span></button>`;
-  return `<button class="${key} ${chosen ? 'chosen' : ''}" ${attrs} data-fast ${allowed(key, f) ? '' : 'disabled'}><b>${icon(key)}${text}</b>
+  return `<button class="${key} ${chosen ? 'chosen' : ''} ${isPushed(key) ? 'pushed' : ''}" ${attrs} data-fast ${allowed(key, f) ? '' : 'disabled'}><b>${icon(key)}${text}</b>
     <span>${kbds.map((k) => `<kbd>${k}</kbd>`).join(' ')}</span></button>`;
 }
 function answersHtml(f) {
@@ -753,7 +825,7 @@ function barButton(f) {
 function doubtHtml(f) {
   const [a, ...rest] = doubts(f);
   if (!a) return '';
-  const button = (res, text) => `<button class="${res}" data-act="decide" data-id="${a.id}" data-r="${res}" aria-label="${text}" title="${text}">${icon(res)}<span>${text}</span></button>`;
+  const button = (res, text) => `<button class="${res} ${isPushed(`decide-${res}`) ? 'pushed' : ''}" data-act="decide" data-id="${a.id}" data-r="${res}" aria-label="${text}" title="${text}">${icon(res)}<span>${text}</span></button>`;
   return `<div class="doubt" ${seatStyle(a.seat)}><span class="what-for"><small>Пока минус${rest.length ? `, ещё ${rest.length}` : ''}</small>
     <b>${esc(shortName(f, a.seat))}</b>, тема ${Math.floor(a.q / 5) + 1}, ${a.value}</span>${button('ok', 'Верно')}${button('no', 'Неверно')}</div>`;
 }
@@ -795,7 +867,7 @@ function noticeMove(f) {
 }
 
 // Offered from the end of the question to the next START.
-const scoreHint = (f) => (scoreDue(f) ? `<button class="hint-score" data-act="score">${icon('bell')}${f.q < size(f) ? 'Напомнить счёт' : 'Прочитать финальный счёт'}</button>` : '');
+const scoreHint = (f) => (scoreDue(f) ? `<button class="hint-score ${isPushed('score') ? 'pushed' : ''}" data-act="score">${icon('bell')}${f.q < size(f) ? 'Напомнить счёт' : 'Прочитать финальный счёт'}</button>` : '');
 const themeName = (q) => `Тема ${Math.floor(q / 5) + 1}`;
 function floorHtml(f) {
   const bar = (cls, style, where, title, note, tools = '') => `<section class="floor ${cls}" ${style} aria-live="assertive">
@@ -806,7 +878,7 @@ function floorHtml(f) {
   }
   const a = target(f), big = a && (a.id === f.fresh || a.id === picked), state = app.base.state, over = f.q >= size(f);
   // The two arrows are never chosen by themselves: either the whole place is, or a big button.
-  const arrow = (key, by, title, off) => `<button tabindex="-1" data-act="step" data-by="${by}" ${off ? 'disabled' : ''} title="${title}" aria-label="${title.split(' (')[0]}">${icon(key)}</button>`;
+  const arrow = (key, by, title, off) => `<button class="${isPushed(key) ? 'pushed' : ''}" tabindex="-1" data-act="step" data-by="${by}" ${off ? 'disabled' : ''} title="${title}" aria-label="${title.split(' (')[0]}">${icon(key)}</button>`;
   const where = (q) => `<div class="theme"><i class="num"><i>${themeName(q)}</i></i></div>
     <div class="where ${mode(f)} ${onQuestion || mode(f) === 'idle' && isChosen('next', f) ? 'picking' : ''}" data-shown="${q}">${arrow('prev', -1, 'Предыдущий вопрос (Shift + ←)', !q)}
     <span><b><i class="num"><i>${VALUES[q % 5]}</i></i></b><em class="tape" style="--at:${q % 5}" aria-hidden="true"><i></i>${VALUES.map((v, i) => `<u class="${i === q % 5 ? 'now' : ''}" data-act="goto" data-q="${q - q % 5 + i}">${v}</u>`).join('')}</em></span>${arrow('next', 1, 'Следующий вопрос (Shift + →)')}</div>`;
@@ -962,10 +1034,74 @@ function logHtml(f) {
     ${strays ? `<details class="strays" ${logHtml.open ? 'open' : ''}><summary>Левые нажатия: ${f.strays.length}. Если какое-то было ответом, отметьте его</summary><ol>${strays}</ol></details>` : ''}</details>`;
 }
 
+// One column in the order of events: words in the font of the app, buttons and equipment in monospace.
+// A line stays the same element while it is shown, so it can be selected and copied during the game.
+const drawn = new Map();  // line -> its element
+function drawLog() {
+  const el = $('#simlog'), f = room.fight || F(), level = { say: 1, key: 2, tech: 3 };
+  if (!el) return;
+  // Most redraws of the page bring nothing new here, and this one is expensive.
+  const latest = room.lines[0], state = [room.lines.slice(0, 4).map((x) => x.text), room.options.log, room.playing && room.waiting, f.seats].join('|');
+  if (drawLog.el === el && drawLog.latest === latest && drawLog.state === state) return;
+  Object.assign(drawLog, { el, latest, state });
+  const name = (seat) => `<i class="seat-no" ${seatStyle(seat)}>P${seat + 1}</i> ${esc(shortName(f, seat))}`;
+  const html = (x) => {
+    if (x.who === 'voice') return `<b aria-label="Kirjuri вслух">🤖:</b> ${esc(x.text)}`;
+    if (x.kind === 'say') return `${x.who === 'host' ? '<b>Ведущий:</b> ' : x.who === null ? '' : `<b>${name(x.who)}:</b> `}${esc(x.text)}`;
+    if (x.who === 'host' || x.who === 'app') return `Ведущий нажал <kbd>${x.text}</kbd>${x.seat === undefined ? '' : ` ${name(x.seat)}`}`;
+    return x.who === null ? esc(x.text) : `Нажата кнопка ${name(x.who)}, ${esc(x.text)}`;
+  };
+  const lines = room.lines.filter((x) => level[x.kind] <= room.options.log).reverse();
+  if (!lines.length) lines.push(drawLog.none ??= { kind: 'note', text: 'Здесь появится разговор за столом и нажатия кнопок' });
+  if (room.playing && room.waiting) lines.push(drawLog.waits ??= { kind: 'waits', text: 'Игра ждёт тебя' });
+  // Where the last line is on the screen now, also in the middle of a move
+  const anchor = [...drawn.values()].findLast((n) => n.parentNode === el && !/note|waits/.test(n.className)), from = anchor?.getBoundingClientRect().top;
+  for (const a of drawLog.moves || []) a.cancel();
+  drawLog.moves = [];
+  const wanted = new Set(lines), atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 6;
+  for (const [x, node] of drawn) if (!wanted.has(x) || node.parentNode !== el) { node.remove(); drawn.delete(x); }
+  let next = el.firstChild;
+  for (const x of lines) {
+    let node = drawn.get(x);
+    if (!node) {
+      drawn.set(x, node = document.createElement('div'));
+      node.className = { say: 'words', key: 'event', tech: 'event' }[x.kind] || x.kind;
+    }
+    const text = /note|waits/.test(x.kind) ? x.text : html(x);
+    if (node.html !== text) node.innerHTML = node.html = text;
+    if (node === next) next = next.nextSibling; else el.insertBefore(node, next);
+  }
+  const selection = getSelection(), selecting = !selection.isCollapsed && el.contains(selection.anchorNode);
+  if (!atEnd || selecting) return;
+  el.scrollTop = el.scrollHeight;
+  const by = anchor?.isConnected && !still.matches ? from - anchor.getBoundingClientRect().top : 0;
+  if (Math.abs(by) < 1 || Math.abs(by) > el.clientHeight) return;
+  drawLog.moves = [...el.children].slice(-25).map((n) => n.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { duration: 350, easing: 'cubic-bezier(.2,.8,.2,1)' }));
+}
+
+// What each choice of the emulation means, shown on hover.
+let simHelp = false;
+const MARKS = [
+  ['auto', 'Автоматическое демо', 'Эмулятор играет за всех: и за ведущего с игроками, и за того, кто ведёт счёт. Он сам нажимает «Верно», «Неверно» и остальные кнопки. Нажатия видно на экране.'],
+  ['me', 'Ты нажимаешь', 'Счёт ведёшь ты, а игра не ждёт, как в настоящем бою. Ведущий читает дальше, и следующий игрок может нажать раньше, чем ты отметишь ответ. После боя видно, что отмечено неверно.'],
+  ['wait', 'Ты нажимаешь с паузой', 'Счёт ведёшь ты. После каждого ответа игра останавливается и ждёт твоей отметки. Удобно, чтобы освоиться с кнопками.'],
+];
+const SIM_TIPS = {
+  from: { start: 'Все рассаживаются и пробуют кнопки, потом первая тема.', first: 'Кнопки уже проверены, ведущий объявляет первую тему.', middle: 'Половина тем сыграна, идёт третий вопрос следующей.', theme: 'Тема только что закончилась, сейчас ведущий объявит новую.', last: 'Осталось два вопроса, за 40 и за 50.' },
+  loop: { theme: 'Последний вопрос темы, напоминание о счёте, новая тема и её первый вопрос. Потом сначала.', oops: 'На каждом вопросе кто-нибудь нажимает случайно и говорит: «Ой».', many: 'На каждом вопросе несколько игроков нажимают почти одновременно.', timeout: 'Никто не нажимает, и время кончается. Каждый вопрос начинается за 3 секунды до конца отсчёта. Следующий вопрос сам или по кнопке, как настроено в приложении.' },
+  speed: { slow: 'Говорят как в жизни, но перед каждой кнопкой ведущий ждёт около трёх секунд: видно, что он нажал и что изменилось.', 1: 'Как в жизни.', 3: 'Втрое быстрее, без озвучки.', 10: 'В десять раз быстрее, без озвучки. Удобно, чтобы дойти до конца боя.' },
+  sound: { yes: 'Ведущий читает вопросы вслух, игроки отвечают, база пищит: START, номер игрока и последние секунды отсчёта. Только при скорости ×1.', no: 'Разговор только в журнале, база молчит. «Имя вслух» и «Счёт» в приложении работают отдельно.' },
+  wrong: { none: 'Все отвечают верно.', few: 'Ошибаются редко.', usual: 'Кто-то играет сильнее, кто-то слабее, на дорогих вопросах ошибаются чаще.', many: 'Большинство ответов неверные.', all: 'Верно не отвечает никто.' },
+  strays: { none: 'Никто не нажимает случайно и не пробует кнопки перед боем.', few: 'Примерно раз в минуту кто-нибудь нажимает случайно.', many: 'Примерно раз в 20 секунд, иногда несколько раз подряд.' },
+  marks: { auto: 'Всё нажимает эмулятор, ты смотришь.', me: 'Ответы отмечаешь ты, игра не ждёт. Ждёт только перехода к следующему вопросу, если он не автоматический, и новой темы.', wait: 'Ответы отмечаешь ты, игра ждёт каждой отметки.' },
+  log: { 1: 'Только то, что говорят ведущий и игроки, и что Kirjuri произносит вслух: 🤖.', 2: 'Ещё и нажатия: START и RESET ведущего, кнопки игроков, кто на сколько опоздал, отметки в Kirjuri.', 3: 'Ещё и то, что делает база: таймер, кто первый, когда освободилась.' },
+};
+// All the words lie in one place and one is visible, so the button does not change its size.
+const oneOf = (words, now) => `<span class="one-of">${words.map((w, i) => `<span class="${i === now ? 'now' : ''}">${w}</span>`).join('')}</span>`;
 function simHtml() {
   const o = room.options, on = room.tasks.length > 0;
-  const group = (k, label, items) => `<div class="swap" role="group" aria-label="${label}"><span>${label}</span>${items.map(([v, t]) =>
-    `<button data-act="sim-set" data-k="${k}" data-v="${v}" aria-pressed="${String(o[k]) === String(v)}">${t}</button>`).join('')}</div>`;
+  const group = (k, label, items, more = '') => `<div class="swap by-${k}" role="group" aria-label="${label}"><span>${label}</span>${items.map(([v, t]) =>
+    `<button data-act="sim-set" data-k="${k}" data-v="${v}" data-tip="${SIM_TIPS[k][v]}" aria-pressed="${String(o[k]) === String(v)}">${t}</button>`).join('')}${more}</div>`;
   let report = '';
   if (room.finished && room.fight === F()) {
     const { rows, score } = check(), f = F();
@@ -973,12 +1109,21 @@ function simHtml() {
       <p class="hint">Правильный счёт: ${room.seats.map((s) => `${esc(f.seats[s])} ${num(score[s])}`).join(', ')}</p>
       ${rows.length ? `<ul>${rows.map((x) => `<li>${esc(f.seats[x.a.seat])}, тема ${Math.floor(x.t.q / 5) + 1}, ${x.value}: было «${RESULT[x.t.result]}», отмечено «${RESULT[x.mine]}»${x.a.q !== x.t.q ? `, записано в тему ${Math.floor(x.a.q / 5) + 1}, ${x.a.value}` : ''}</li>`).join('')}</ul>` : ''}</div>`;
   }
-  return `<div class="controls"><button class="${on && room.playing ? '' : 'primary'}" data-act="sim-play">${!on ? 'Запустить эмуляцию' : room.playing ? 'Пауза' : 'Продолжить'} <kbd>P</kbd></button>
-      ${on ? '<button class="quiet" data-act="sim-new">Заново</button>' : ''}
-      <details class="opts" ${simHtml.open ? 'open' : ''}><summary>Настройки эмуляции</summary><div>${group('speed', 'Скорость', [[1, '×1'], [3, '×3'], [10, '×10']])}
+  return `<div class="controls"><div class="remote"><p><button class="${on && room.playing ? '' : 'primary'}" data-act="sim-play">${oneOf(['Запустить', 'Пауза', 'Продолжить'], !on || room.ready ? 0 : room.playing ? 1 : 2)} <kbd>P</kbd></button>
+      <button data-act="sim-new" ${on ? '' : 'disabled'}>Заново</button></p>
+      <div class="opts"><div class="swap from" role="group" aria-label="Начать с"><span>Начать с</span>${[['start', 'начала'], ['first', '1-го вопроса'], ['middle', 'середины'], ['theme', 'новой темы'], ['last', '2 последних']].map(([v, t]) =>
+        `<button data-act="sim-from" data-v="${v}" data-tip="${SIM_TIPS.from[v]}" aria-pressed="${!room.loop && room.from === v}">${t}</button>`).join('')}</div>
+      <div class="swap by-loop" role="group" aria-label="Ситуации"><span>Ситуации</span>${[['oops', 'нажатие по ошибке'], ['many', 'несколько сразу'], ['timeout', 'время вышло'], ['theme', 'конец темы']].map(([v, t]) =>
+        `<button data-act="sim-loop" data-v="${v}" data-tip="${SIM_TIPS.loop[v]}" aria-pressed="${room.loop === v}">${t}</button>`).join('')}</div>
+      ${group('speed', 'Скорость', [['slow', 'не спеша'], [1, '×1'], [3, '×3'], [10, '×10']])}
+      <div class="swap" role="group" aria-label="Отсчёт"><span>Отсчёт</span><button data-act="sim-time" data-by="-1000" aria-label="На секунду меньше" data-tip="На секунду меньше. Как в настройках базы: от 3 до 60 секунд." ${app.base.limit <= 3000 ? 'disabled' : ''}>−</button><output>${app.base.limit / 1000} с</output><button data-act="sim-time" data-by="1000" aria-label="На секунду больше" data-tip="На секунду больше. Как в настройках базы: от 3 до 60 секунд." ${app.base.limit >= 60000 ? 'disabled' : ''}>+</button></div>
+      ${group('sound', 'Озвучка, при ×1', [['yes', 'да'], ['no', 'нет']])}
       ${group('strays', 'Левые нажатия', [['none', 'нет'], ['few', 'мало'], ['many', 'много']])}
-      ${group('marks', 'Отмечаю', [['wait', 'я, игра ждёт'], ['me', 'я, игра не ждёт'], ['auto', 'само']])}<span>Shift + 1–4: нажать за игрока</span></div></details>
-      <div class="say" aria-live="off">${room.lines.map((t, i) => `<p>${esc(t)}${!i && room.playing && room.waiting ? ' <b>Игра ждёт вас</b>' : ''}</p>`).join('')}</div></div>${report}`;
+      ${group('wrong', 'Неверные ответы', [['none', 'нет'], ['few', 'мало'], ['usual', 'обычно'], ['many', 'много'], ['all', 'все']])}
+      ${group('marks', 'Режим', MARKS.map(([v, t]) => [v, t]), `<button class="help" data-act="sim-help" aria-label="Что значат режимы" aria-expanded="${simHelp}">?</button>
+        <dl class="helpbox ${simHelp ? 'open' : ''}">${MARKS.map(([, t, about]) => `<dt>${t}</dt><dd>${about}</dd>`).join('')}</dl>`)}
+      ${group('log', 'Журнал', [[1, 'реплики'], [2, '+ кнопки'], [3, 'всё']])}</div></div>
+      <div class="say" id="simlog" aria-live="off"></div></div>${report}`;
 }
 
 // Makes the children of `el` equal to those of `to` without replacing elements that can stay:
@@ -992,7 +1137,7 @@ function sync(el, to) {
     if (b.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
     for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !name.startsWith('data-was')) a.removeAttribute(name);
     for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
-    sync(a, b);
+    if (b.id !== 'simlog') sync(a, b);  // it is drawn line by line
   });
   now.slice(next.length).forEach((a) => a.remove());
 }
@@ -1062,7 +1207,7 @@ function renderFight() {
     choice = usual(f);
     if (now && document.activeElement !== document.body) document.activeElement?.matches('button') && document.activeElement.blur();
   }
-  if (SIM) part('#sim', simHtml());
+  if (SIM) { part('#sim', simHtml()); drawLog(); }
   const small = (act, text, key = '') => `<button class="quiet" data-act="${act}" data-tip="${TIPS[act]}" aria-label="${text}" ${act === 'undo' && !undo.length ? 'disabled' : ''}>${icon(act)}<span>${text}</span>${key && ` <kbd>${key}</kbd>`}</button>`;
   part('#fhead', `<h1>${f.n} бой</h1>${f.status === 'done' ? '' : small('edit', 'Имена и номер')
     + (f.log.length ? small('undo', 'Отменить', 'U') + small('cut', 'Снять вопрос', 'X') : '')}${doubtHtml(f)}`);  // the fight is finished from the bar, after the last question
@@ -1218,7 +1363,7 @@ document.addEventListener('submit', (e) => {
 });
 
 function render() {
-  if (app.second) return;
+  if (app.second || room.skipping) return;
   renderTop();
   if (view === 'fight') renderFight();
   else { part('#fhead', ''); setMain(setupHtml()); }
@@ -1233,6 +1378,7 @@ function act(b) {
 // Marks and buzzers react to the press itself, not to its release.
 document.addEventListener('pointerdown', (e) => {
   if (onQuestion && !e.target.closest('.where')) { onQuestion = false; render(); }
+  if (simHelp && !e.target.closest('.emu .help, .helpbox')) { simHelp = false; render(); }
   const b = e.target.closest('[data-fast]');
   if (b && e.button === 0) act(b);
 });
@@ -1321,7 +1467,9 @@ function advance(ms) {
     if (room.playing && room.waiting) return;  // everything stands still until the press is dealt with
     clock = Math.min(end, clock + 20);
     app.base.tick();
+    room.countdown();
     if (room.playing) room.tick();
+    if (room.again) return ACTIONS['sim-new']();
   }
 }
 let lastTick = performance.now();
@@ -1331,7 +1479,7 @@ setInterval(() => {
   const now = performance.now(), dt = Math.min(now - lastTick, 200);
   lastTick = now;
   if (room.tasks.length && !room.playing) return;  // paused: the base's timers stop too
-  advance(dt * (room.playing ? room.options.speed : 1));
+  advance(dt * (room.playing ? room.rate : 1));
   showClock();
 }, 40);
 $('#emulator').hidden = !SIM;
