@@ -476,10 +476,10 @@ const ACTIONS = {
     setMark(F(), +d.id, a && stateOf(a) === d.r ? 'void' : d.r);
   },
   decide: (d) => setMark(F(), +d.id, d.r),
-  cell: (d) => {  // empty -> - -> + -> empty: a minus changed after a discussion is one click
+  cell: (d) => {  // empty -> + -> - -> empty; no plus if somebody else has it; a minus to be decided becomes a plus
     const a = F().answers.findLast((x) => x.q === +d.q && x.seat === +d.seat), now = a?.result;
     const taken = F().answers.some((a) => a.q === +d.q && a.seat !== +d.seat && a.result === 'ok');
-    setResult(+d.q, +d.seat, now === 'no' && (!taken || a.maybe) ? 'ok' : now && !a.moot ? 'void' : 'no');
+    setResult(+d.q, +d.seat, a?.maybe ? 'ok' : a?.moot || now === 'ok' ? 'no' : now === 'no' ? 'void' : taken ? 'no' : 'ok');
   },
   shift: (d) => addMove({ type: 'shift', by: +d.by }, +d.from),
   pick: (d) => { picked = +d.id; },
@@ -652,19 +652,39 @@ function floorHtml(f) {
   return bar(running ? 'running' : '', '', where(Math.min(f.q, size(f) - 1)), title, note) + answersHtml(f);
 }
 
-// The score sheet: a row per player, a column per question, three themes side by side.
-const PER_ROW = 3;
+// The score sheet: a row per player, a column per question, as many themes side by side as fit.
+// Three may be narrow, more only if they are comfortable. Shared out evenly: seven are four and three.
+// The cells are square. They get smaller, and then the names shorter, if the window is narrow.
+const LEAST = 20, COMFY = 36;  // px: a smaller cell is hard to hit; more than three themes side by side need room for these
+const pen = document.createElement('canvas').getContext('2d');
+function boardSize(f) {
+  const small = innerWidth <= 1000, best = innerHeight <= 700 ? 23 : small || innerHeight <= 900 ? 29 : COMFY;
+  const sum = small ? 38 : 48, total = small ? 62 : 88, width = ($('#board')?.clientWidth || 1000) - total;
+  pen.font = `500 ${small ? 13 : 15}px ${getComputedStyle(document.body).fontFamily}`;
+  const wide = (s) => Math.ceil(pen.measureText(s).width) + (small ? 38 : 54);  // with the badge
+  const full = Math.max(...f.seats.map(wide)), least = Math.max(...f.seats.map((name, i) => wide(name && shortName(f, i))));
+  const fit = (name, cell) => Math.floor((width - name) / (5 * cell + sum));
+  const most = Math.max(1, fit(full, COMFY), Math.min(3, fit(least, LEAST)));
+  const inRow = Math.ceil(f.themes / Math.ceil(f.themes / most));  // 7 themes are 4 and 3, not 6 and 1
+  const spare = width - inRow * (5 * LEAST + sum);
+  const names = f.seats.map((name, i) => (name && wide(name) > spare ? shortName(f, i) : name));
+  const name = Math.max(...names.map(wide)), cell = Math.max(LEAST, Math.min(best, Math.floor(((width - name) / inRow - sum) / 5)));
+  const col = (px, n = 1) => `<col span="${n}" style="width:${px}px">`;
+  return { inRow, names, open: (n) => `<table class="protocol" style="--cell:${cell}px;width:${name + n * (5 * cell + sum) + total}px">
+    <colgroup>${col(name)}${(col(cell, 5) + col(sum)).repeat(n)}${col(total)}</colgroup>` };
+}
+const perRow = (f) => boardSize(f).inRow;
 function boardHtml(f) {
+  const { inRow: PER_ROW, names, open } = boardSize(f);
   const cellOf = (q, seat) => f.answers.findLast((a) => a.q === q && a.seat === seat);
   const locked = f.status === 'done' ? 'disabled' : '', totals = [0, 0, 0, 0];
   let html = '';
   for (let from = 0; from < f.themes; from += PER_ROW) {
     const themes = [...Array(Math.min(PER_ROW, f.themes - from)).keys()].map((i) => from + i);
-    const pad = PER_ROW - themes.length ? `<td class="pad" colspan="${(PER_ROW - themes.length) * 6}"></td>` : '';
     const now = (t) => (f.q < size(f) && Math.floor(f.q / 5) === t ? 'now' : '');
-    const head = `<tr><th></th>${themes.map((t) => `<th class="theme ${now(t)}" colspan="6"><button data-act="goto" data-q="${t * 5}" ${locked} title="Перейти к этой теме">Тема ${t + 1}</button></th>`).join('')}${pad}<th></th></tr>
+    const head = `<tr><th></th>${themes.map((t) => `<th class="theme ${now(t)}" colspan="6"><button data-act="goto" data-q="${t * 5}" ${locked} title="Перейти к этой теме">Тема ${t + 1}</button></th>`).join('')}<th></th></tr>
       <tr class="vals"><th></th>${themes.map((t) => VALUES.map((v, i) => { const q = t * 5 + i; return `<th class="${i ? '' : 'first'} ${q === f.q ? 'cur' : ''} ${f.cut.includes(q) ? 'cut' : ''}">
-        <button data-act="goto" data-q="${q}" ${locked} title="Сделать текущим: тема ${t + 1}, ${v}">${v}</button></th>`; }).join('') + '<th class="part">Σ</th>').join('')}${pad}<th class="total">Всего</th></tr>`;
+        <button data-act="goto" data-q="${q}" ${locked} title="Сделать текущим: тема ${t + 1}, ${v}">${v}</button></th>`; }).join('') + `<th class="part">Σ<sub>${t + 1}</sub></th>`).join('')}<th class="total">Всего</th></tr>`;
     const rows = f.seats.map((name, seat) => {
       if (!name) return '';
       const cells = themes.map((t) => {
@@ -680,14 +700,14 @@ function boardHtml(f) {
         totals[seat] += sum;
         return `${row}<td class="part">${any ? num(sum) : ''}</td>`;
       }).join('');
-      return `<tr ${seatStyle(seat)}><th class="name"><i class="seat-no">P${seat + 1}</i>${esc(name)}</th>${cells}${pad}<td class="total">${num(totals[seat])}</td></tr>`;
+      return `<tr ${seatStyle(seat)}><th class="name" title="${esc(name)}"><i class="seat-no">P${seat + 1}</i>${esc(names[seat])}</th>${cells}<td class="total"><span class="s"><b>${num(totals[seat])}</b></span></td></tr>`;
     }).join('');
-    html += `<table class="protocol">${head}${rows}</table>`;
+    html += `${open(themes.length)}${head}${rows}</table>`;
   }
   const least = usedThemes(f);
   return `<div class="scroll">${html}</div>${locked ? '' : `<p class="tools"><button data-act="themes" data-step="1" ${f.themes >= MAX_THEMES ? 'disabled' : ''}>Добавить тему</button>
     <button data-act="themes" data-step="-1" ${f.themes <= least ? 'disabled' : ''}>Убрать последнюю тему</button>
-    <span>Нажмите на клетку: −, ещё раз +, ещё раз пусто. С клавиатуры: <kbd>↓</kbd> войти в таблицу, <kbd>Esc</kbd> выйти. <kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> сменить текущий вопрос. <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> вместо стрелок.</span></p>`}`;
+    <span>Нажмите на клетку: +, ещё раз −, ещё раз пусто.</span></p>`}`;
 }
 
 // Points won and lost, and how many answers of each value: the counts that go to the sheet.
@@ -825,10 +845,10 @@ function tableKey(code) {
     focusCell(Math.min(f.q, size(f) - 1), target(f)?.seat ?? seats[0]);
     return true;
   }
-  const q = +at.dataset.q, seat = +at.dataset.seat, row = seats.indexOf(seat), step = PER_ROW * 5;
+  const q = +at.dataset.q, seat = +at.dataset.seat, row = seats.indexOf(seat), step = perRow(f) * 5, last = size(f) - 1;
   const go = { ArrowLeft: [q - 1, seat], ArrowRight: [q + 1, seat],
     ArrowUp: row ? [q, seats[row - 1]] : [q - step, seats.at(-1)],
-    ArrowDown: row < seats.length - 1 ? [q, seats[row + 1]] : [q + step, seats[0]] }[code];
+    ArrowDown: row < seats.length - 1 ? [q, seats[row + 1]] : [Math.floor(q / step) < Math.floor(last / step) ? Math.min(q + step, last) : q + step, seats[0]] }[code];
   const result = { Equal: 'ok', NumpadAdd: 'ok', Minus: 'no', NumpadSubtract: 'no', KeyM: 'maybe', Digit0: 'void', Numpad0: 'void', Delete: 'void', Backspace: 'void' }[code];
   if (code === 'ArrowUp' && !row && q < step) at.blur();  // back to the big buttons
   else if (go) focusCell(...go);
@@ -1021,6 +1041,8 @@ function advance(ms) {
   }
 }
 let lastTick = performance.now();
+// Another number of themes may fit side by side now.
+addEventListener('resize', () => { if (view === 'fight') render(); });
 setInterval(() => {
   const now = performance.now(), dt = Math.min(now - lastTick, 200);
   lastTick = now;

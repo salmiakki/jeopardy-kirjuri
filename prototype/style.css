@@ -92,24 +92,23 @@ body:has(.c:focus, button:focus-visible) .answers .chosen .enter { display: none
 .doubt small { display: block; color: var(--wait); } .doubt button { padding: 7px 11px; } .doubt .ok { color: var(--ok); } .doubt .no { color: var(--no); }
 
 /* ---- Fight: the score sheet ---- */
-.protocol { table-layout: fixed; min-width: 1000px; margin-bottom: 14px; background: var(--panel); border-radius: 12px; overflow: hidden; }
+.protocol { table-layout: fixed; margin-bottom: 14px; background: var(--panel); border-radius: 12px; overflow: hidden; }
 .protocol th, .protocol td { padding: 0; text-align: center; font-weight: 500; border-top: 1px solid var(--line); }
 .protocol tr:first-child > * { border-top: 0; }
-.protocol tr > :first-child { width: 176px; }
 .protocol .theme { padding: 7px 0 3px; color: var(--muted); font-size: 14px; border-left: 2px solid var(--line); }
 .protocol .theme button { background: none; padding: 0 8px; font: inherit; color: inherit; }
 .protocol .theme.now { color: var(--text); font-weight: 700; }
 .protocol .vals button { width: 100%; padding: 2px 0 6px; background: none; border-radius: 0; font-size: 14px; color: var(--muted); }
-.protocol .vals .cur button { color: var(--bg); background: var(--text); font-weight: 700; padding-top: 6px; }
+.protocol .vals .cur button { color: var(--bg); background: var(--text); font-weight: 700; }
 .protocol .vals .part { color: var(--muted); font-size: 14px; }
 .protocol .first { border-left: 2px solid var(--line); }
 .protocol .name { text-align: left; padding: 0 8px 0 12px; border-left: 7px solid var(--pc); font-weight: 600; font-size: 15px; line-height: 1.15; }
 .protocol .part { color: var(--muted); background: rgb(0 0 0 / .18); font-size: 15px; }
-.protocol .total { width: 74px; font-weight: 700; font-size: 19px; border-left: 2px solid var(--line); }
+.protocol .total { font-weight: 700; font-size: 19px; border-left: 2px solid var(--line); }
 .protocol .vals .total { font-size: 14px; font-weight: 500; color: var(--muted); }
 .protocol td.cur { background: rgb(255 255 255 / .1); }
 .protocol .cut { text-decoration: line-through; opacity: .45; }
-.c { display: block; width: 100%; height: 42px; padding: 0; border-radius: 0; background: none; font-size: 25px; font-weight: 700; line-height: 1; }
+.c { display: block; width: 100%; height: var(--cell); padding: 0; border-radius: 0; background: none; font-size: 25px; font-weight: 700; line-height: 1; }
 .c:hover:not(:disabled) { background: var(--raised); } .c:disabled { opacity: 1; }
 .c:focus-visible { outline-offset: -3px; }
 .c.ok, .c.ok:hover:not(:disabled) { background: var(--ok); color: #07131f; } .c.no, .c.no:hover:not(:disabled) { background: #8a4200; color: #ffd9b0; }
