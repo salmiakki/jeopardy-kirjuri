@@ -284,6 +284,10 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
   .top:has(.doubt) [data-act=open-link] + [data-act=open-link] { display: none; }
 }
 .seats { grid-template-columns: repeat(4, minmax(min-content, 1fr)) auto !important; }  /* no card is narrower than its surname */
+/* After the fourth player: the score aloud, flat like the cards, with a line of no player's colour */
+.seats .aloud { align-self: stretch; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 4px 12px 8px; font-size: 15px; font-weight: 500; color: #b9b7b0; background: none; border: 0; border-bottom: 3px solid #45474c; border-radius: 0; box-shadow: none; }
+.seats .aloud:hover { color: var(--text); border-color: #7b7d82; } .seats .aloud:active { color: #fff; border-color: var(--text); } .seats .aloud .icon { width: 19px; height: 19px; } .seats .aloud[data-tip]::after { left: auto; right: 0; }
+@media (max-width: 1000px) { .seats .aloud { padding: 2px 8px 4px; } .seats { gap: 6px; } .seats .aloud span { display: none; } }
 .links .fixed:disabled { opacity: 1; color: var(--text); cursor: default; }
 .log .whole { margin: 0; } .log .whole > summary { color: var(--muted); }
 .links .voice { white-space: pre; }
@@ -374,9 +378,16 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 .floor.running #clock { font-size: 1.4em; font-weight: 700; }
 @media (max-width: 1000px), (max-height: 900px) { .floor:has(.where) > .theme { padding-top: 2px; } .floor:has(.where) > .where { margin-bottom: 0; } }
 @media (max-width: 1000px) { .floor:has(.where) { column-gap: 14px; } .floor:has(.where) > .theme { margin-left: 8px; min-width: calc(100% - 8px); } .floor:has(.where) > .where { margin-inline: 8px; } }
+@media (max-width: 1000px) { .seats .aloud kbd { display: none; } }
 /* A value on the strip can be clicked */
 .tape u { align-self: stretch; display: grid; place-items: center; cursor: pointer; } .tape u:not(.now):hover { color: var(--text); } .tape .now { cursor: default; }
 #old-row { position: fixed; z-index: 1; display: block; margin: 0; padding: 0; pointer-events: none; }
+/* The button under the message; together they are no higher than the panel, so nothing below moves */
+.floor .note .hint-score { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px 1px; color: #f0eee8; font-size: 15px; font-weight: 500; line-height: 1; white-space: nowrap; text-decoration: none; border: 1px solid #5d6066; border-radius: 7px; background: linear-gradient(#53565c, #42444a); box-shadow: 0 2px 0 #18191b; }
+.floor .note .hint-score:hover { background: linear-gradient(#5e6168, #4c4f55); } .floor .note .hint-score:active { transform: translateY(2px); box-shadow: none; } .floor .note .hint-score.pushed { filter: brightness(1.45); box-shadow: 0 0 0 3px #f0f3ea; } .hint-score .icon { width: 17px; height: 17px; }
+.floor:has(.where):has(.hint-score) .who { font-size: 22px; line-height: 24px; } .floor:has(.where) .note:has(.hint-score) { margin-top: 2px; min-height: 0; line-height: 0; }
+@media (max-width: 750px) { .floor:has(.where):has(.hint-score) .who { font-size: 20px; } }
+@media (min-width: 1001px) and (max-width: 1180px) { .seats { gap: 6px; } .seat { gap: 5px; } .seat .n { font-size: 14px; } .seat .s { font-size: 24px; } .seat .sc { gap: 6px; } .seats .aloud { padding-inline: 8px; } .seats .aloud :is(span, kbd) { display: none; } }
 /* Small in the top bar: the word under the name, and the base in two words of the same width */
 .brand { display: inline-grid; line-height: 1.1; } .proto { margin: 0; padding: 0; border: 0; font-size: 11px; line-height: 1.1; }
 .links :is(.connected, .off) { min-width: 104px; }

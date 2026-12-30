@@ -423,6 +423,8 @@ app.base = new (SIM ? Base : LiveBase)((e) => {
   // The player is not shown as answering any more, but the press can still be marked.
   if (e.type === 'buzz') app.buzzAt = SIM ? clock : performance.now();
   if (e.type === 'reset' && f && !f.started && f.fresh && (SIM ? clock : performance.now()) - app.buzzAt < 4900) { f.log.push({ type: 'tried', id: f.fresh }); replay(f); }
+  if (e.type === 'buzz' || e.type === 'start') synth?.cancel();  // the score is not read over the game
+  if (e.type === 'start' && told.has(f)) told.get(f).fresh = false;
   if (e.type === 'buzz') app.lastBuzz = null;  // stays so if the fight is over and the press is not recorded
   if (e.type === 'buzz' || e.type === 'late') hits[e.seat] = performance.now();
   if (f && f.status !== 'done' && f.q < size(f) && e.type !== 'reset' && !(e.seat !== undefined && !f.seats[e.seat])) {
@@ -469,6 +471,14 @@ const VOICE = {  // in the order of the clicks
   on: ['voice', 'всегда', 'Называет каждого, кто отвечает. Нажмите, чтобы выключить.'],
   off: ['mute', 'нет', 'Выключено. Нажмите, чтобы называл, кто отвечает, если нажали несколько.'],
 };
+// When the panel offers to read the score. Whatever is chosen but "off", also before the last theme, before each of the last two questions and at the end.
+const SCORE = {
+  each: { label: 'каждую тему', themes: 1, tip: 'Кнопка «Напомнить счёт» появляется после каждой темы, перед двумя последними вопросами и в конце. Нажмите, чтобы после каждых двух тем.' },
+  second: { label: 'каждые две темы', themes: 2, tip: 'Кнопка «Напомнить счёт» появляется после каждых двух тем, перед последней темой, перед двумя последними вопросами и в конце. Нажмите, чтобы не напоминать.' },
+  off: { label: 'нет', themes: NaN, tip: 'Кнопка «Напомнить счёт» не появляется. Счёт читает кнопка «Счёт». Нажмите, чтобы напоминать после каждой темы.' },
+};
+let scoreMode = 'second';
+try { const kept = localStorage.getItem('kirjuri-score'); if (SCORE[kept]) scoreMode = kept; } catch { /* every second theme */ }
 const CLOSE_MS = 1000;  // a later press is not a dispute
 const voice = { mode: 'off', said: null };
 try { const kept = localStorage.getItem('kirjuri-voice'); if (VOICE[kept]) voice.mode = kept; } catch { /* silent */ }
@@ -493,6 +503,37 @@ function speak(text, sample = text, queue = false) {  // the sample tells the la
   synth.speak(words);
   return words;
 }
+// At the moments when everybody wants to know the score a button for it appears in the panel. It is read only when somebody presses:
+// the host usually comments on the answer first, and the app cannot know when that is over.
+let telling = null;
+const told = new WeakMap();  // fight -> the question seen last, whether its moment is still on, and the scores read, by question
+const AFTER = ['', 'первой темы', 'двух тем', 'трёх тем', 'четырёх тем', 'пяти тем', 'шести тем', 'семи тем', 'восьми тем', 'девяти тем', 'десяти тем'];
+function moment(f) {
+  const left = size(f) - f.q, themes = f.q / 5;
+  if (left <= 0) return doubts(f).length || target(f) ? null : 'Финальный счёт';  // not before the last minus is decided
+  if (left === 1) return 'Счёт перед последним вопросом';
+  if (left === 2) return 'Счёт перед предпоследним вопросом';
+  if (left === 5) return 'Счёт перед последней темой';
+  return f.q && themes % SCORE[scoreMode].themes === 0 ? `Счёт после ${AFTER[themes] || `${themes} тем`}` : null;
+}
+function watchScore(f) {
+  const s = told.get(f);
+  if (!s) return void told.set(f, { q: f.q, fresh: false, read: {} });  // just opened
+  if (f.q !== s.q) s.fresh = f.q > s.q && s.read[f.q] !== scoreWords(f);  // back and forth again: not twice
+  s.q = f.q;
+}
+// What that button is about to announce, or null. START removes it; while somebody answers it is only hidden.
+const scoreDue = (f) => (scoreMode !== 'off' && told.get(f)?.fresh && !target(f) ? moment(f) : null);
+// In the order of the seats, so that it can be checked against the cards.
+function scoreWords(f) {
+  const all = f.seats.map((name, i) => (name ? { n: seatStats(f, i).total, played: valueStats(f, i).by.some((x) => x.ok || x.no) } : null)).filter(Boolean);
+  if (all.every((x) => !x.n)) return 'У всех по нулям.';
+  // "Minus 100. 20" sounds like minus 120, so after a round hundred it is "plus 20".
+  const merges = (n, last) => n > 0 && n < 100 && last && last % 100 === 0;
+  const words = ({ n, played }, last) => (n < 0 ? `минус ${-n}` : n ? `${merges(n, last) ? 'плюс ' : ''}${n}` : played ? 'боевой ноль' : 'ноль');
+  return all.map((x, i) => words(x, all[i - 1]?.n)).join('.\n\n') + '.';  // a new line is a longer pause than a full stop
+}
+
 const ACTIONS = {
   voice: () => {
     if (!synth) return toast('Этот браузер не умеет говорить');
@@ -505,6 +546,22 @@ const ACTIONS = {
     if (voice.mode === 'many') return SIM ? undefined : toast('🔧 Этот режим пока молчит: база не сообщает, кто нажал следом. Нужна новая прошивка.');
     const name = shortName(F(), F().seats.findIndex(Boolean), true);
     if (synth.getVoices().length && !voiceFor(name)[1]) toast('На этом компьютере нет голоса для этого языка, поэтому имена не звучат. Его можно добавить в настройках системы');
+  },
+  'score-mode': () => {
+    scoreMode = { each: 'second', second: 'off', off: 'each' }[scoreMode];
+    try { localStorage.setItem('kirjuri-score', scoreMode); } catch { /* until the page is closed */ }
+  },
+  // Asked for by hand, so it speaks even if the voice is off. The second click stops it.
+  score: () => {
+    if (!synth) return toast('Этот браузер не умеет говорить');
+    const f = F(), s = told.get(f), words = scoreDue(f), score = scoreWords(f);
+    if (!words && (synth.speaking || synth.pending)) return synth.cancel();
+    const same = words && size(f) - f.q === 1 && s.read[f.q - 1] === score;
+    const text = same ? 'Счёт не изменился.' : words ? `${words}. ${score}` : score, said = speak(text, 'счёт');
+    if (!said) return;
+    telling = said;
+    said.onend = said.onerror = () => { if (telling === said) telling = null; };
+    if (s) { s.fresh = false; s.read[f.q] = score; }
   },
   'auto-next': () => {
     const f = F();
@@ -577,6 +634,7 @@ const ACTIONS = {
     ACTIONS['sim-new']();
   },
   'sim-new': () => { logOpen.clear();
+    if (telling) { telling = null; synth.cancel(); }  // the score of the previous fight
     picked = null;
     const f = F();
     T.fights[current] = { ...fight(...f.seats), themes: f.themes, n: f.n };
@@ -630,6 +688,7 @@ function renderTop() {
   const link = app.link?.state || ['--muted', 'База'], sheet = app.sheet?.state() || ['--muted', 'Таблица'], ready = app.sheet?.ready;
   part('#links', `<button class="voice auto-next" data-act="auto-next" aria-pressed="${autoNext}" data-tip="${TIPS.next[autoNext ? 1 : 0]}" aria-label="Время вышло: сразу следующий вопрос">${icon('after')}<span>Время вышло → дальше</span></button>
     ${speechSwitch('voice', 'Имя', 'Имя вслух', Object.entries(VOICE).map(([k, v]) => [k, v[1]]), voice.mode, VOICE[voice.mode][2])}
+    ${speechSwitch('score-mode', 'Счёт', 'Напоминать о счёте', Object.entries(SCORE).map(([k, v]) => [k, v.label]), scoreMode, SCORE[scoreMode].tip, ['bell', 'bell-off'])}
     ${SIM ? '<button data-act="open-link" class="fixed connected" title="База подключена" disabled>База ✓</button>' : `<button data-act="open-link" class="${app.link?.connected ? 'connected' : 'off'}" style="--c:var(${link[0]})" title="${esc(link[1])}" aria-label="${esc(link[1])}">${app.link?.connected ? 'База ✓' : 'Нет базы'}</button>`}
     <button data-act="open-link" style="--c:var(${sheet[0]})" ${ready ? '' : `data-tip="${TIPS.sheet}"`}>${ready ? esc(sheet[1]) : '<s>Таблица</s>'}</button>`);
   const on = app.link?.connected;
@@ -659,6 +718,8 @@ const ICONS = {
   finish: '<path d="M5 21V4h13l-3 4.5 3 4.5H5"/>',
   voice: '<path d="M4 9.5v5h3.5L12 19V5L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6"/><path d="M18.300 6.300a8 8 0 0 1 0 11.400"/>',
   mute: '<path d="M4 9.5v5h3.5L12 19V5L7.500 9.500z"/><path d="M16 9.500l5 5M21 9.500l-5 5"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2.500h-15z"/><path d="M10 21.500h4"/>',
+  'bell-off': '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2.500h-15z"/><path d="M10 21.500h4M3.500 4l17 17"/>',
   after: '<circle cx="9" cy="13.5" r="6.5"/><path d="M9 10v3.5l2.2 1.500M7 3.500h4M18.500 9l3.500 4.500-3.500 4.500"/>',
   edit: '<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/>',
 };
@@ -733,6 +794,8 @@ function noticeMove(f) {
   news.timer = setTimeout(render, NEWS_MS + 20);
 }
 
+// Offered from the end of the question to the next START.
+const scoreHint = (f) => (scoreDue(f) ? `<button class="hint-score" data-act="score">${icon('bell')}${f.q < size(f) ? 'Напомнить счёт' : 'Прочитать финальный счёт'}</button>` : '');
 const themeName = (q) => `Тема ${Math.floor(q / 5) + 1}`;
 function floorHtml(f) {
   const bar = (cls, style, where, title, note, tools = '') => `<section class="floor ${cls}" ${style} aria-live="assertive">
@@ -750,14 +813,14 @@ function floorHtml(f) {
   if (big) return bar('p', seatStyle(a.seat), where(a.q), `<i class="who-no">P${a.seat + 1}</i><span class="who-name">${esc(f.seats[a.seat])}</span>`, noteFor(f, a)) + answersHtml(f);
   if (zeroOn(f)) return bar('running zero', '', where(shownNow(f)), '<span id="clock"></span>', '') + answersHtml(f);
   if (over && !a) {
-    return bar('', '', '', 'Вопросы закончились', '', `<div class="idle"><button class="primary" data-act="finish">Завершить бой</button>
+    return bar('', '', '', 'Вопросы закончились', scoreHint(f), `<div class="idle"><button class="primary" data-act="finish">Завершить бой</button>
       <button data-act="themes" data-step="1">Ещё одна тема</button></div>`);
   }
   const running = state === 'running', first = firstHalf(f);
   // The number is that of the question whose time is up; the new one is shown on the left.
-  const timeUp = isOut(f) || news.withTimer || state === 'timeout' && !news.past, moved = movedOn();
+  const timeUp = isOut(f) || news.withTimer || state === 'timeout' && !news.past, moved = movedOn() || Boolean(scoreDue(f));
   const title = running ? '<span id="clock"></span>' : timeUp ? (moved && !isOut(f) ? `<span class="said">За ${VALUES[news.was % 5]} время вышло. <span class="then ${first ? 'later' : ''}">${f.q % 5 ? 'Следующий…' : 'Новая тема'}</span></span>` : '<span class="said">Время вышло</span>') : !moved ? '' : f.q % 5 ? 'Следующий вопрос' : 'Новая тема';
-  let note = '';
+  let note = running || first ? '' : scoreHint(f);
   if (a) {
     note = `<i class="tag" ${seatStyle(a.seat)}>${esc(shortName(f, a.seat))}</i> ещё не отмечен`;
   }
@@ -855,7 +918,7 @@ function seatsHtml(f) {
     const [tag, does] = SIM ? ['button', `data-act="buzz" data-seat="${i}" data-fast`] : ['div', `data-seat="${i}"`];
     return `<${tag} class="seat ${on?.seat === i && on.id === f.fresh ? 'on' : ''} ${hit ? 'hit' : ''}" ${seatStyle(i)} ${does} title="${esc(name)}: ${v.plus ? `+${v.plus}` : 0} и ${v.minus ? `−${v.minus}` : 0}">
       <span class="p">P${i + 1}</span><span class="n">${esc(name)}${foot && ` ${foot}`}</span><span class="sc"><span class="s"><b>${num(s.total)}</b></span><small>${plusMinus(v.plus, v.minus)}</small></span></${tag}>`;
-  }).join('');
+  }).join('') + `<button class="aloud" data-act="score" aria-label="Озвучить счёт" data-tip="Озвучить счёт: прочитать вслух числа, по порядку игроков. Ещё раз — замолчать.">${icon('voice')}<span>Счёт</span><kbd>C</kbd></button>`;
 }
 
 const SIGN = { ok: ['+', 'верно'], no: ['−', 'неверно'], maybe: ['−?', 'пока минус'] };
@@ -989,6 +1052,7 @@ const TIPS = {
 function renderFight() {
   const f = F();
   if (!$('#floor')) setMain(`<div id="floor"></div><div class="seats" id="seats"></div><div id="board"></div><div id="stats"></div><section class="log" id="log"></section>`);
+  watchScore(f);
   const now = target(f), id = now ? `${now.id} ${now.again} ${onlyTried(f)}` : `${mode(f)} ${f.q}`;
   if (now?.id !== lastTarget || f.q >= size(f) && !now) onQuestion = false;  // somebody has just pressed
   lastTarget = now?.id;
@@ -1177,7 +1241,7 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   if (e.detail > 0) b.blur();  // after a mouse click Space and Enter must not press it again
   if (!(b.hasAttribute('data-fast') && e.detail > 0)) act(b);
-  if (b.closest('#fhead') && (b.dataset.act !== 'undo' || b.disabled)) b.blur();
+  if (b.closest('#fhead') && (b.dataset.act !== 'undo' || b.disabled) || b.dataset.act === 'score') b.blur();  // Enter and Space belong to the big buttons
 });
 document.addEventListener('toggle', (e) => {
   const q = e.target.dataset.log;
@@ -1199,7 +1263,7 @@ const KEYS = {
   KeyS: ACTIONS.start, KeyR: ACTIONS.reset, KeyY: () => mark('ok'), KeyN: () => mark('no'), KeyM: () => mark('maybe'), Digit0: ACTIONS.reset, Escape: ACTIONS.reset,
   ArrowLeft: () => moveChoice(-1), ArrowRight: () => moveChoice(1), Enter: confirmChoice, NumpadEnter: confirmChoice, Space: confirmChoice,
   Equal: () => mark('ok'), NumpadAdd: () => mark('ok'), Minus: () => mark('no'), NumpadSubtract: () => mark('no'),
-  KeyU: ACTIONS.undo, KeyX: ACTIONS.cut, KeyP: () => SIM && ACTIONS['sim-play'](),
+  KeyU: ACTIONS.undo, KeyX: ACTIONS.cut, KeyC: ACTIONS.score, KeyP: () => SIM && ACTIONS['sim-play'](),
 };
 // Plus and minus are the exception: they go by the character, because a Finnish keyboard has
 // "+" where an English or Russian one has "-".
