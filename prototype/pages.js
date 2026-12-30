@@ -5,11 +5,12 @@
 // ---- People ----
 // T.players: everybody who has been here in this set of fights; T.away: those of them who are not here now.
 // People: all the names ever entered on this computer, to be picked with one click. No name is written in the code.
-const PEOPLE_STORE = 'kirjuri-people';
+const PEOPLE_STORE = 'kirjuri-people', SETS_STORE = 'kirjuri-sets';
 const readStore = (key) => { try { return SIM ? [] : JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } };
 const writeStore = (key, value) => { if (!mayStore) return true; try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { toast(`Не удалось сохранить: ${e.message}`); return false; } };
-let people = null;  // { name, fights, last, was: other spellings, forgotten }
+let people = null, archive = null;  // { name, fights, last, was: other spellings, forgotten }; { name, fights, text }
 const regulars = () => people ??= SIM ? simPeople().map((name, i, all) => ({ name, fights: all.length - i })) : readStore(PEOPLE_STORE);
+const oldSets = () => archive ??= readStore(SETS_STORE);
 const tidy = (s) => s.trim().replace(/\s+/g, ' ');
 const today = () => new Date().toLocaleDateString('ru', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const newSet = (name = `Игра ${today()}`) => ({ name, players: [], away: [], ready: false, since: {}, way: null, next: null });
@@ -217,7 +218,9 @@ function fightsHtml() {
     `<td>${p ? `<div><span title="${esc(p)}">${esc(p)}</span><b class="${won(f, k) && f.status === 'done' ? 'won' : ''}">${num(seatStats(f, k).total)}</b></div>` : ''}</td>`).join('')}<td><button class="quiet" data-act="open" data-i="${i}" aria-label="Открыть бой ${f.n}">Открыть</button></td></tr>`;
   const rows = T.fights.map((f, i) => (isPlayed(f) ? played(f, i) : '')).join('');
   const seatHeads = [0, 1, 2, 3].map((k) => `<th scope="col" ${seatStyle(k)}>P${k + 1}</th>`).join('');
-  const head = `<div class="head"><h2 class="set-name">${esc(T.name)}</h2></div>`;
+  const old = oldSets().map((s, i) => `<li><span>${esc(s.name)}</span><small>${manyFights(s.fights)}</small><button class="quiet" data-act="open-set" data-i="${i}">Открыть</button></li>`).reverse().join('');
+  const head = `<div class="head"><h2 class="set-name">${esc(T.name)}</h2><button class="quiet" data-act="new-set">Новая игра</button></div>`;
+  const sets = old ? `<details class="sets"><summary>Прошлые игры: ${oldSets().length}</summary><ul>${old}</ul></details>` : '';
   const first = gathering(), people = first ? gatherHtml() : `<section class="people" aria-label="Кто здесь">
       <ul>${[...listed, ...[...T.away].sort(byFights)].map(person).join('')}</ul>
       ${pickHtml()}${SIM ? '' : '<p class="links-of"><button class="link" data-act="people">Список игроков…</button></p>'}</section>`;
@@ -226,7 +229,8 @@ function fightsHtml() {
     <div>${first && !here.length ? '' : `<section class="next"><div class="head"><h3>Следующий: бой ${n}</h3></div><div class="scheme"><div class="ways" role="group" aria-label="Кого посадить">${ways}</div><button class="link reset" data-act="clear" data-tip="Освободить все места и забыть, как выбирали состав." ${some || T.way ? '' : 'disabled'}>Сбросить</button></div>
       <div class="picks">${cards}</div>
       <div class="go">${now ? `<button class="primary add" data-act="open" data-i="${T.fights.indexOf(now)}">Продолжить бой ${now.n}</button>` : `<button class="primary add" data-act="start-next" ${some ? '' : 'disabled'}>Начать бой ${n}${first ? '<kbd>⌘ Enter</kbd>' : ''}</button>`}<span class="warn">${some || now ? '' : 'Выберите, кто играет'}</span></div></section>`}
-    ${rows ? `<section class="history"><h3>Сыграно</h3><div class="scroll"><table class="played"><thead><tr><th scope="col" aria-label="Бой"></th>${seatHeads}<td></td></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''}</div></div>`;
+    ${rows ? `<section class="history"><h3>Сыграно</h3><div class="scroll"><table class="played"><thead><tr><th scope="col" aria-label="Бой"></th>${seatHeads}<td></td></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''}
+    ${sets}</div></div>`;
 }
 
 const PAGES = { fights: fightsHtml };
@@ -342,10 +346,31 @@ const PAGE_ACTIONS = {
     $('#dlg-people').returnValue = 'cancel';
     $('#dlg-people').showModal();
   },
+  'new-set': () => {
+    $('#dlg-set').returnValue = 'cancel';
+    $('#set-name').value = `Игра ${today()}`;
+    $('#dlg-set').showModal();
+  },
+  'open-set': (d) => {
+    const s = oldSets()[+d.i];
+    if (going()) return toast(`Сначала закончите бой ${going().n}`);
+    if (!putAway(+d.i)) return;
+    load(s.text);
+    room.clear(); undo = []; view = 'fights';
+  },
 };
 function listPeople() {
   $('#people-list').innerHTML = regulars().filter((x) => !x.forgotten).sort((a, b) => byName(a.name, b.name)).map((x) => `<li><input value="${esc(x.name)}" data-was-name="${esc(x.name)}" aria-label="Имя"><button type="button" class="quiet" data-forget aria-label="Забыть: ${esc(x.name)}" title="Забыть. На сыгранные бои не влияет">×</button></li>`).join('');
 }
+// The set on the screen goes to the old ones; the one that is opened leaves them. False: it could not be saved, so nothing changes.
+function putAway(opening = -1) {
+  const before = oldSets(), rest = before.filter((_, i) => i !== opening);
+  archive = past().length ? [...rest, { name: T.name, fights: past().length, text: pack() }] : rest;
+  if (writeStore(SETS_STORE, archive)) return true;
+  archive = before;
+  return false;
+}
+
 function afterPick(p) {
   cursor = gathering() ? find(p) : null;
   sought = $('#who').n.value = '';
@@ -409,5 +434,16 @@ document.querySelector('#dlg-people').addEventListener('close', () => {
   for (const x of regulars()) if (!rows.some(([was]) => was === x.name)) x.forgotten = true;
   for (const [was, now] of rows) if (was !== now) rename(was, now);
   writeStore(PEOPLE_STORE, regulars());
+  render();
+});
+document.querySelector('#dlg-set').addEventListener('close', () => {
+  if ($('#dlg-set').returnValue !== 'ok') return;
+  if (going()) return toast(`Сначала закончите бой ${going().n}`);
+  const here = $('#set-keep').checked ? present() : [];
+  if (!putAway()) return;
+  // The spreadsheet is chosen again: the first fight must not be written over the first fight of the old set.
+  T = { ...newSet(tidy($('#set-name').value) || undefined), way: T.way, players: here, fights: [fight('', '', '', '')], sheet: null };
+  current = 0; undo = []; view = 'fights';
+  room.clear();
   render();
 });

@@ -59,6 +59,15 @@
   </form>
 </dialog>
 
+<dialog id="dlg-set">
+  <form method="dialog">
+    <h2>Новая игра</h2>
+    <p class="hint">Счёт и итоги начнутся заново. Нынешние бои останутся в «Прошлых играх».</p>
+    <label>Название <input id="set-name" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" id="set-keep"> Оставить тех, кто сейчас здесь</label>
+    <menu><button value="cancel" class="quiet">Отмена</button><button value="ok" class="primary">Начать</button></menu>
+  </form>
+</dialog>
 <script src="questions.js"></script>
 <script src="sim.js"></script>
 <script src="pages.js"></script>
