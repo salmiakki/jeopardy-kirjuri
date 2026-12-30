@@ -87,7 +87,7 @@ async function open(chosen) {
   try { reader?.releaseLock(); await port.close(); } catch { /* the cable is already out */ }
   port = reader = null;
   app.base.set('idle');  // the timer on the screen would never end
-  if (lost) toast('Связь с базой пропала. Проверьте кабель, нажатия можно записывать щелчком по карточке');
+  if (lost) toast('Связь с базой пропала. Проверьте кабель, а ответы пока вписывайте щелчком по клетке таблицы');
   show(lost ? '--no' : '--muted', lost ? 'Связь с базой пропала' : 'База отключена');
 }
 

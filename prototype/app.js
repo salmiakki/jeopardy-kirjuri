@@ -394,7 +394,7 @@ const app = {
 // Follows the real base by the lines of its log. The base does not report presses
 // after the first one, and older firmware takes no commands; what needs that is shown with the 🔧 mark.
 class LiveBase {
-  can = { commands: false, late: false };
+  can = { commands: false };
   constructor(emit) { this.emit = emit; this.limit = TIMER_MS; this.set('idle'); }
   set(state) { this.state = state; this.since = performance.now(); }
   get left() { return Math.max(0, this.limit - (performance.now() - this.since)); }
@@ -403,8 +403,6 @@ class LiveBase {
   start() { if (this.can.commands) this.send('START'); }
   reset() { if (this.can.commands) this.send('RESET'); }
   tick() {}
-  // A press entered by hand: the card was clicked, for instance when the cable is out.
-  press(seat) { this.emit({ type: 'buzz', seat, ms: null, byHand: true }); }
   on(e) {  // an event from base-log.js
     if (e.type === 'commands') { if (!this.can.commands) { this.can.commands = true; render(); } }
     else if (e.type === 'start') { this.limit = e.ms; this.set('running'); this.emit({ type: 'start' }); }
@@ -414,7 +412,6 @@ class LiveBase {
     else if (e.type === 'reset' || e.type === 'boot') { this.set('idle'); this.emit({ type: 'reset' }); }
   }
 }
-const NEEDS = 'нужна новая прошивка базы';
 const remoteOnly = () => `<p class="needs"><b>🔧 START и «Сбросить» пока нажимайте на пульте ведущего.</b>
   ${app.link?.connected ? 'Чтобы работали здесь, перепрошейте базу: эта прошивка не принимает команды по USB.' : 'Здесь они заработают, когда подключите базу с новой прошивкой.'}</p>`;
 const refuse = (what, button) => toast(app.link?.connected ? `Эта прошивка базы не принимает ${what} отсюда. Нажмите ${button} на пульте ведущего.`
@@ -469,7 +466,7 @@ const ACTIONS = {
     } else if (locked('stop') && app.base.state === 'running') return refuse('сброс', 'RESET');
     app.base.reset();
   },
-  buzz: (d) => { app.base.press(+d.seat); },
+  buzz: (d) => { if (SIM) app.base.press(+d.seat); },  // the button of a player, only in the emulation
   mark: (d) => mark(d.r),
   set: (d) => {  // the same sign again takes the mark back
     const a = F().answers.find((x) => x.id === +d.id);
@@ -736,16 +733,16 @@ function statsHtml(f) {
 }
 
 function seatsHtml(f) {
-  // How far behind the others were: stays after a wrong answer, until the next press.
-  const last = target(f) || f.answers.findLast((a) => a.slot === f.q && !a.manual);
-  const on = target(f), unknown = (i) => on && on.seat !== i && !app.base.can.late;
+  const on = target(f);
   return f.seats.map((name, i) => {
     if (!name) return `<div class="seat empty" ${seatStyle(i)}><span class="p">P${i + 1}</span><span class="n">Никого</span></div>`;
-    const s = seatStats(f, i), v = valueStats(f, i), lag = last?.late?.find((x) => x.seat === i), strays = f.log.some((e) => e.type === 'buzz' && e.seat === i);
+    const s = seatStats(f, i), v = valueStats(f, i), strays = f.log.some((e) => e.type === 'buzz' && e.seat === i);
     const hit = performance.now() - hits[i] < 250;
     const foot = !f.started && f.log.length ? (strays ? '<b title="Кнопка работает">✓</b>' : '') : '';
-    return `<button class="seat ${on?.seat === i && on.id === f.fresh ? 'on' : ''} ${hit ? 'hit' : ''}" ${seatStyle(i)} data-act="buzz" data-seat="${i}" data-fast>
-      <span class="p">P${i + 1}</span><span class="n">${esc(name)}${foot && ` ${foot}`}</span><span class="lag">${lag ? behind(lag.behind) : unknown(i) ? `<i class="todo" title="Отставание: ${NEEDS}">🔧 мс</i>` : ''}</span><span class="sc"><span class="s">${num(s.total)}</span><small>${plusMinus(v.plus, v.minus)}</small></span></button>`;
+    // Only in the emulation a card is the player's button; in a real fight presses come from the base alone.
+    const [tag, does] = SIM ? ['button', `data-act="buzz" data-seat="${i}" data-fast`] : ['div', `data-seat="${i}"`];
+    return `<${tag} class="seat ${on?.seat === i && on.id === f.fresh ? 'on' : ''} ${hit ? 'hit' : ''}" ${seatStyle(i)} ${does} title="${esc(name)}: ${v.plus ? `+${v.plus}` : 0} и ${v.minus ? `−${v.minus}` : 0}">
+      <span class="p">P${i + 1}</span><span class="n">${esc(name)}${foot && ` ${foot}`}</span><span class="sc"><span class="s"><b>${num(s.total)}</b></span><small>${plusMinus(v.plus, v.minus)}</small></span></${tag}>`;
   }).join('');
 }
 
@@ -1029,7 +1026,7 @@ document.addEventListener('keydown', (e) => {
   if (view !== 'fight' || typing || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   const n = /^(Digit|Numpad)[1-4]$/.test(code) ? code.at(-1) - 1 : -1;
   // Shift + digit records a player's press by hand.
-  const run = n >= 0 ? () => (e.shiftKey ? app.base.press(n) : pressButton(n)) : KEYS[code] || KEYS[code.replace('Numpad', 'Digit')];
+  const run = n >= 0 ? () => (e.shiftKey ? SIM && app.base.press(n) : pressButton(n)) : KEYS[code] || KEYS[code.replace('Numpad', 'Digit')];
   if (!run) return;
   if (!f || f.status === 'done') return;
   e.preventDefault();

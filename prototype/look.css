@@ -197,7 +197,6 @@ summary.line:hover, details[open] > .line { background: #292b2e; } .at { width: 
 .answers:not(.side) { grid-template-columns: minmax(150px, .8fr) 1fr 1fr minmax(158px, .5fr) minmax(150px, .62fr); }
 
 /* ---- Prototype ---- */
-.lag .todo { font-style: normal; font-weight: 400; font-size: 14px; color: var(--muted); }
 .brand { font-weight: 700; } .links button { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick input { font-weight: 600; } .go label { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .go input { width: 80px; }
 .foot { margin-top: 24px; }
@@ -218,6 +217,9 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 .answers button.todo:hover { background: repeating-linear-gradient(-45deg, rgb(200 255 0 / .2) 0 8px, transparent 8px 16px), var(--btn); }
 .answers button.todo span { color: var(--acid); }
 .needs { margin: 10px 0 0; padding: 9px 14px; border-left: 3px solid var(--acid); background: rgb(200 255 0 / .06); font-size: 15px; } .needs b { color: var(--acid); font-weight: 600; }
+/* ---- The score on one line ---- */
+.seat .sc { display: flex; align-items: baseline; justify-content: flex-end; gap: 10px; } .seats { margin-top: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
 /* Statistics: the score and its two parts first, then the values */
 .stats :is(th, td):is(:nth-child(5), :nth-child(7), :nth-child(12)) { border-left: 1px solid #46484d; }
 .tools button .icon { margin-right: 7px; }
@@ -228,7 +230,11 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 /* No lines around the empty corners above the names and above the total */
 .protocol { border-top: 0; } .protocol .vals > :is(:first-child, :last-child) { border-top: 0; }
 @media (max-width: 1000px) { .protocol .total, .protocol .vals .total { padding-right: 12px; } }
+.seats { grid-template-columns: repeat(4, minmax(min-content, 1fr)) auto !important; }  /* no card is narrower than its surname */
 .log .whole { margin: 0; } .log .whole > summary { color: var(--muted); }
+/* what was won above what was lost; the widths are kept, so the name never moves */
+.seat .sc { font-variant-numeric: tabular-nums; }
+@media (min-width: 1001px) { .seat .sc { align-items: center; } .seat .s { min-width: 3ch; } .seat .sc small { display: grid; min-width: 4ch; line-height: 1.2; text-align: right; } }
 .stats td { font-variant-numeric: tabular-nums; } .stats :is(th, td):nth-child(n+7) { min-width: 40px; box-sizing: border-box; }
 @media (max-width: 1000px) { .stats :is(th, td):not(:first-child) { padding-inline: 3px; font-size: 13px; } .stats :is(th, td):nth-child(n+7) { min-width: 30px; } .stats .name { font-size: 13px; padding: 4px 6px 4px 8px; } }
 .stats h3 { margin: 0; font-size: inherit; font-weight: 500; color: var(--muted); }
