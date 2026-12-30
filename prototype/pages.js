@@ -8,13 +8,22 @@
 const PEOPLE_STORE = 'kirjuri-people', SETS_STORE = 'kirjuri-sets';
 const readStore = (key) => { try { return SIM ? [] : JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } };
 const writeStore = (key, value) => { if (!mayStore) return true; try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { toast(`Не удалось сохранить: ${e.message}`); return false; } };
-let people = null, archive = null;  // { name, fights, last, was: other spellings, forgotten }; { name, fights, themes, text }
+let people = null, archive = null;  // { name, fights, last, sheet: fights in the spreadsheet, was: other spellings, forgotten }; { name, fights, themes, text }
 const regulars = () => people ??= SIM ? simPeople().map((name, i, all) => ({ name, fights: all.length - i })) : readStore(PEOPLE_STORE);
 const oldSets = () => archive ??= readStore(SETS_STORE);
 const tidy = (s) => s.trim().replace(/\s+/g, ' ');
 const today = () => new Date().toLocaleDateString('ru', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const newSet = (name = `Игра ${today()}`) => ({ name, players: [], away: [], ready: false, since: {}, way: null, next: null, note: '' });  // note: what was played, in any words
 const regularOf = (name) => regulars().find((x) => [x.name, ...x.was || []].some((n) => sameName(n, name)));
+// Called by people.js. A name that was corrected or removed here stays so.
+function addUsual(list) {
+  for (const p of regulars()) p.sheet = 0;
+  for (const { name, fights } of list) {
+    const p = regularOf(name) || (regulars().push({ name, fights: 0 }), regulars().at(-1));
+    p.sheet = (p.sheet || 0) + fights;
+  }
+  writeStore(PEOPLE_STORE, regulars());
+}
 const isSample = (name) => WHOLE.includes(name) || firstFight().seats.includes(name);  // never among the usual ones
 function remember(name, fights = 0) {
   if (SIM || isSample(name)) return;
@@ -25,7 +34,7 @@ function remember(name, fights = 0) {
 // By the surname, the last word of the name; then by the first name.
 const surname = (name) => name.split(' ').at(-1);
 const byName = (a, b) => surname(a).localeCompare(surname(b), 'ru') || a.localeCompare(b, 'ru');
-const often = () => regulars().filter((x) => !x.forgotten).sort((a, b) => b.fights - a.fights || byName(a.name, b.name)).map((x) => x.name);
+const often = () => regulars().filter((x) => !x.forgotten).sort((a, b) => Math.max(b.fights, b.sheet || 0) - Math.max(a.fights, a.sheet || 0) || byName(a.name, b.name)).map((x) => x.name);
 const present = () => T.players.filter((p) => !T.away.includes(p));
 // Have not been here today, the ones who come most often first. Those who have left stay on the list of today.
 const absent = () => often().filter((n) => !T.players.some((p) => sameName(p, n)));
@@ -141,7 +150,7 @@ function corrected(was, now) {
   was.forEach((p, i) => {
     if (!p || !now[i] || now.includes(p) || !T.players.includes(p) || !isUnused(p) || T.fights.some((f) => f.seats.includes(p))) return;
     const old = regularOf(p);
-    if (find(now[i]) || (old && old.fights > 1)) return;
+    if (find(now[i]) || (old && (old.fights > 1 || old.sheet))) return;
     T.players = T.players.map((x) => (x === p ? now[i] : x));
     T.since[now[i]] = T.since[p] || 0;
     delete T.since[p];
@@ -258,7 +267,7 @@ function gatherHtml() {
   return `<section class="gather"><h3>Кто пришёл: ${n}</h3>
     ${pickHtml()}
     <p class="hint keys">${key('↑', '')}${key('↓', 'выбрать')}${key('Enter', 'или')}${key('пробел', 'отметить')}</p>
-    <p class="links-of"><button class="link" data-act="unmark" ${n ? '' : 'disabled'}>Сбросить отметки</button>${SIM ? '' : '<button class="link" data-act="people">Список игроков…</button>'}</p></section>`;
+    <p class="links-of"><button class="link" data-act="unmark" ${n ? '' : 'disabled'}>Сбросить отметки</button>${SIM ? '' : '<button class="link" data-act="people">Список и таблица…</button>'}</p></section>`;
 }
 
 function fightsHtml() {
@@ -288,7 +297,7 @@ function fightsHtml() {
   const sets = old ? `<details class="sets"><summary>Прошлые игры: ${oldSets().length}</summary><ul>${old}</ul></details>` : '';
   const first = gathering(), people = first ? gatherHtml() : `<section class="people" aria-label="Кто здесь">
       <ul>${[...listed, ...[...T.away].sort(byFights)].map(person).join('')}</ul>
-      ${pickHtml()}${SIM ? '' : '<p class="links-of"><button class="link" data-act="people">Список игроков…</button></p>'}</section>`;
+      ${pickHtml()}${SIM ? '' : '<p class="links-of"><button class="link" data-act="people">Список и таблица…</button></p>'}</section>`;
   return `${head}
     <div class="setup ${first ? 'first' : ''}">${people}
     <div>${first && !here.length ? '' : `<section class="next"><div class="head"><h3>Следующий: бой ${n}</h3></div><div class="scheme"><div class="ways" role="group" aria-label="Кого посадить">${ways}</div><button class="link reset" data-act="clear" data-tip="Освободить все места и забыть, как выбирали состав." ${some || T.way ? '' : 'disabled'}>Сбросить</button></div>
@@ -526,6 +535,7 @@ const PAGE_ACTIONS = {
 function listPeople() {
   $('#people-list').innerHTML = regulars().filter((x) => !x.forgotten).sort((a, b) => byName(a.name, b.name)).map((x) => `<li><input value="${esc(x.name)}" data-was-name="${esc(x.name)}" aria-label="Имя"><button type="button" class="quiet" data-forget aria-label="Забыть: ${esc(x.name)}" title="Забыть. На сыгранные бои не влияет">×</button></li>`).join('');
 }
+globalThis.addEventListener('people', () => { if ($('#dlg-people').open) listPeople(); });
 // The set on the screen goes to the old ones; the one that is opened leaves them. False: it could not be saved, so nothing changes.
 function putAway(opening = -1) {
   const before = oldSets(), rest = before.filter((_, i) => i !== opening);

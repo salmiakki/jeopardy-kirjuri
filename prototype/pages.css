@@ -34,7 +34,7 @@
 .people li b { font-weight: 500; white-space: nowrap; min-width: 4.2em; text-align: right; }
 .fights section { margin-bottom: 30px; } #page .fights h4 { color: var(--text); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0 0 10px; font-size: 17px; font-weight: 600; } #page .fights h4 .link { margin: 0; font-size: 14px; font-weight: 400; } #page .fights .grid { margin-bottom: 0; }
 .pack-form { width: auto; max-width: 860px; margin-top: 16px; } .pack-form th { padding: 3px 10px 3px 0; color: var(--muted); font-size: 14px; font-weight: 400; text-align: left; white-space: nowrap; } .pack-form td { padding: 3px 8px 3px 0; } .pack-form td:nth-child(2) { width: 45%; } .pack-form td:nth-child(3) { width: 90px; } .pack-form input { width: 100%; padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
-.links-of { display: flex; gap: 18px; min-height: 22px; margin: 0; } #dlg-people { width: min(560px, 92vw); }
+.links-of { display: flex; gap: 18px; min-height: 22px; margin: 0; } #dlg-people { width: min(560px, 92vw); } #dlg-people .row { display: flex; gap: 8px; } #people-sheet { flex: 1; min-width: 0; } #people-note { min-height: 2.8em; margin: 0; }
 /* One weight for all: a bolder pressed button would push the others. */
 
 #page .go .link { margin-left: auto; }

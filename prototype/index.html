@@ -53,6 +53,11 @@
 <dialog id="dlg-people">
   <form method="dialog">
     <h2>Кто бывает на играх</h2>
+    <fieldset><legend>Взять из публичной таблицы</legend>
+      <div class="row"><input id="people-sheet" type="url" placeholder="Ссылка на таблицу Google" aria-label="Ссылка на таблицу Google" autocomplete="off"><button type="button" class="quiet" id="people-read">Прочитать</button></div>
+      <button type="button" class="link" id="people-link" title="Откройте её на другом компьютере или перешлите своим: таблицы запомнятся там">Скопировать личную ссылку</button>
+      <p class="hint" id="people-note"></p>
+    </fieldset>
     <p class="hint">Список хранится только на этом компьютере. Исправленное имя появится и в боях этой игры.</p>
     <ul id="people-list"></ul>
     <menu><button value="cancel" class="quiet" formnovalidate>Отмена</button><button value="ok" class="primary">Сохранить</button></menu>
@@ -91,5 +96,6 @@
 <script src="app.js"></script>
 <script type="module" src="base.js"></script>
 <script type="module" src="sheet.js"></script>
+<script type="module" src="people.js"></script>
 </body>
 </html>
