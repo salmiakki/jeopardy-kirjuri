@@ -32,7 +32,8 @@
 
 .scheme { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-bottom: 14px; }
 .people li b { font-weight: 500; white-space: nowrap; min-width: 4.2em; text-align: right; }
-.fights section { margin-bottom: 30px; } #page .fights h4 { color: var(--text); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0 0 10px; font-size: 17px; font-weight: 600; } #page .fights .grid { margin-bottom: 0; }
+.fights section { margin-bottom: 30px; } #page .fights h4 { color: var(--text); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0 0 10px; font-size: 17px; font-weight: 600; } #page .fights h4 .link { margin: 0; font-size: 14px; font-weight: 400; } #page .fights .grid { margin-bottom: 0; }
+.pack-form { width: auto; max-width: 860px; margin-top: 16px; } .pack-form th { padding: 3px 10px 3px 0; color: var(--muted); font-size: 14px; font-weight: 400; text-align: left; white-space: nowrap; } .pack-form td { padding: 3px 8px 3px 0; } .pack-form td:nth-child(2) { width: 45%; } .pack-form td:nth-child(3) { width: 90px; } .pack-form input { width: 100%; padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
 .links-of { display: flex; gap: 18px; min-height: 22px; margin: 0; } #dlg-people { width: min(560px, 92vw); }
 /* One weight for all: a bolder pressed button would push the others. */
 
@@ -55,9 +56,10 @@
 #page .history :is(th, td) { width: auto; padding: 7px 14px 7px 4px; border: 0; text-align: left; } #page .history tr > :first-child { width: 26px; padding: 7px 0; font-weight: 500; }
 #page .history :is(th, td) { vertical-align: baseline; }
 #page .history thead > tr > * { padding-block: 4px 5px; color: var(--muted); font-size: 13px; font-weight: 500; } #page .history thead th:not(:first-child) { background: linear-gradient(var(--pc), var(--pc)) 4px 100% / calc(100% - 18px) 3px no-repeat; }
-#page .history tbody tr > * { border-top: 1px solid var(--line); } #page .history tbody tr:first-child > * { border-top: 0; }
+#page .history tbody tr:not(.packs) > * { border-top: 1px solid var(--line); } #page .history tbody tr:first-child > * { border-top: 0; }
 .played tbody tr { cursor: pointer; } #page .played tbody tr:hover > * { background: var(--panel); }
 .played td > div { display: flex; gap: 8px; } .played span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .played b { flex: none; color: var(--muted); font-weight: 400; } .played b.won { color: light-dark(#000, #fff); }
+#page .played .with-packs > * { padding-bottom: 1px; } #page .played .packs td { padding-top: 0; color: var(--text); font-size: 14.5px; font-weight: 500; }
 @container (min-width: 960px) { #page .history table { font-size: 15px; } }
 @container (max-width: 899px) { .played td > div { flex-direction: column; gap: 0; } #page .played :is(th, td):not(:first-child) { padding-right: 6px; } #page .played thead th:not(:first-child) { background-size: calc(100% - 12px) 3px; } }
 .pick > span { display: flex; align-items: center; justify-content: space-between; } .pick i { display: flex; gap: 2px; font-style: normal; }
@@ -71,10 +73,11 @@
 .next .go kbd { margin-left: 10px; }
 .gather .keys { gap: 4px 6px; flex-wrap: wrap; font-size: 13px; white-space: nowrap; } .gather .keys span:first-child { margin-right: -6px; } .gather .keys span:nth-child(2) { margin-right: 8px; }
 #page .history table { min-width: 700px; font-size: 13.5px; } #page .history :is(th, td) { padding-right: 8px; } #page .history tr > :first-child { width: 22px; padding-right: 0; } #page .history thead th:not(:first-child) { background-size: calc(100% - 12px) 3px; } .played td > div { gap: 6px; }
-#page .played tr > :last-child { width: 72px; padding-inline: 0; text-align: right; } .played button { padding: 3px 8px; font-size: 13px; white-space: nowrap; }
+#page .played tr:not(.packs) > :last-child { width: 72px; padding-inline: 0; text-align: right; } .played button { padding: 3px 8px; font-size: 13px; white-space: nowrap; }
 @container (min-width: 950px) { #page .history table { font-size: 14px; } }
 @container (max-width: 899px) { #page .played :is(th, td):not(:first-child, :last-child) { padding-right: 4px; } #page .history table { font-size: 14px; } }
 @container (max-width: 800px) { #page .history table { font-size: 13px; } }
+#page > .note + .scroll { margin-top: 14px; }
 /* The names stay at the left edge when the table is scrolled. The shadow is there only while something is under them. */
 #page .grid { border-collapse: separate; border-spacing: 0; } #page .grid :is(th, td):not(.gap) { border-width: 0 1px 1px 0; } #page .grid thead tr:first-child > :not(.gap) { border-top-width: 1px; } #page .grid :is(tr > :first-child, .gap + *) { border-left-width: 1px; }
 #page .grid tr > :first-child { position: sticky; left: 0; z-index: 1; }
@@ -85,6 +88,12 @@
 #page .grid { table-layout: fixed; min-width: 0; } #page .grid :is(th, td) { box-sizing: border-box; padding-inline: 2px; } #page .grid tbody :is(th, td) { height: 28px; padding-block: 0; } #page .grid tr > :first-child { padding-inline: 10px 6px; } #page .grid td.gap { padding: 0; }
 .grid tbody th div { display: flex; align-items: baseline; } .grid tbody th span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #page .grid thead th { height: 42px; padding-block: 0; white-space: nowrap; }
+#dlg-packs { width: min(620px, 92vw); } #packs-note { min-height: 2.8em; margin: 0; color: var(--text); }
+.pack-line { display: grid; gap: 5px; max-width: 860px; margin-top: 16px; } .pack-line input { padding: 8px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; } #line-note { min-height: 1.4em; margin: 4px 0 0; } #line-note + .pack-form { margin-top: 4px; }
+#dlg-note { width: min(620px, 92vw); } #note-text { padding: 9px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; resize: vertical; }
+.note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-top: 4px; } .note p { max-width: 80ch; margin: 0; white-space: pre-line; overflow-wrap: anywhere; } #page .note .link { margin: 0; font-size: 14px; }
+#page .link.pen { align-self: center; display: inline-grid; place-items: center; width: 28px; height: 28px; margin-block: -4px; margin-left: -8px; padding: 0; border-radius: 6px; } #page .link.pen:hover { color: var(--text); background: var(--btn); } .link.pen .icon { width: 17px; height: 17px; }
+#page .fights h4 .link.pen, #page .note .link.pen { margin: -4px 0 -4px -8px; }
 /* The tables of the results may be as wide as the window. From the left edge, so nothing moves when they get wider or narrower. */
 main[data-view=results] { max-width: none; }
 #page .grid :is(td.good, td.bad) { padding-inline: 0; }

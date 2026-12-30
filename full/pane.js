@@ -91,7 +91,7 @@ function show() {
   if (listed) { drawList(); drawn = 'list'; return; }
   if (now_ !== 'parsed') original.place(t, i);
   if (now_ === 'source') { drawn = 'original'; return fitWas(); }
-  if (!PACK.themes.length) { text.innerHTML = '<h2>Темы не нашлись</h2><p>Читайте по исходнику.</p>'; drawn = 'none'; return; }
+  if (!PACK.themes.length) { text.innerHTML = '<h2>Темы не нашлись</h2><p>Читайте по исходнику. Пакет и номера тем можно записать вручную: кнопка «Имена, номер и темы» над боем.</p>'; drawn = 'none'; return; }
   if (lack) {
     if (drawn !== `lack${here}`) {
       text.innerHTML = `${variant !== 'one' && was !== null ? prevHtml() : ''}<div class="lack"><div><b>Темы в файле кончились</b><span>Перетащите сюда ещё один. Сыгранное останется</span><button data-need>Выбрать файл…</button></div></div>`;
@@ -158,12 +158,27 @@ function takeMadeUp() {
   if (packOf === PACK) packOf = next;  // one more theme: what has been opened stays open
   PACK = next; drawn = '';
 }
+// Which themes the fight plays: those written down for it, then the next ones nobody has played yet, in this fight or another.
+let fightOf = null;
+function choose() {
+  const f = inApp('F()'), key = (t) => (original ? `${packName(t)}\n${placeIn(t)}` : ''), n = f.themes;
+  if (fightOf !== f) { if (fightOf && original) { played.length = 0; was = null; } fightOf = f; }
+  if (played.length >= n) return;
+  const elsewhere = original ? new Set(inApp('playedElsewhere(F())')) : new Set(), all = PACK.themes.map((_, t) => t);
+  while (played.length < n) {
+    const x = original && f.packs[played.length], mine = x ? all.find((t) => key(t) === `${x.pack}\n${x.no}` && !played.includes(t)) : undefined;
+    const next = mine ?? (f.status === 'done' ? undefined : all.find((t) => !played.includes(t) && !elsewhere.has(key(t))));
+    if (next === undefined) break;
+    played.push(next);
+  }
+}
+const packName = (t) => fileOf(t).name.replace(/\.(pdf|docx)$/i, '');
 function share_() {
   const n = inApp('F().themes');
   if (played.length > n) played.length = n;
-  while (played.length < n) { const next = PACK.themes.findIndex((_, i) => !played.includes(i)); if (next < 0) break; played.push(next); }
+  choose();
   // Stress marks are for the one who reads aloud: on the left only.
-  const names = JSON.stringify(played.map((t) => PACK.themes[t] && { short: plain(brief(PACK.themes[t][0])), full: plain(PACK.themes[t][0]), questions: toRead(t) }));
+  const names = JSON.stringify(played.map((t) => PACK.themes[t] && { short: plain(brief(PACK.themes[t][0])), full: plain(PACK.themes[t][0]), questions: toRead(t), ...(original && { pack: packName(t), no: placeIn(t) }) }));
   if (names === sent) return;
   sent = names;
   frame.contentWindow.THEMES = JSON.parse(names);

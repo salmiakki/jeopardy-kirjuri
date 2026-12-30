@@ -8,12 +8,12 @@
 const PEOPLE_STORE = 'kirjuri-people', SETS_STORE = 'kirjuri-sets';
 const readStore = (key) => { try { return SIM ? [] : JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } };
 const writeStore = (key, value) => { if (!mayStore) return true; try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { toast(`Не удалось сохранить: ${e.message}`); return false; } };
-let people = null, archive = null;  // { name, fights, last, was: other spellings, forgotten }; { name, fights, text }
+let people = null, archive = null;  // { name, fights, last, was: other spellings, forgotten }; { name, fights, themes, text }
 const regulars = () => people ??= SIM ? simPeople().map((name, i, all) => ({ name, fights: all.length - i })) : readStore(PEOPLE_STORE);
 const oldSets = () => archive ??= readStore(SETS_STORE);
 const tidy = (s) => s.trim().replace(/\s+/g, ' ');
 const today = () => new Date().toLocaleDateString('ru', { day: '2-digit', month: '2-digit', year: 'numeric' });
-const newSet = (name = `Игра ${today()}`) => ({ name, players: [], away: [], ready: false, since: {}, way: null, next: null });
+const newSet = (name = `Игра ${today()}`) => ({ name, players: [], away: [], ready: false, since: {}, way: null, next: null, note: '' });  // note: what was played, in any words
 const regularOf = (name) => regulars().find((x) => [x.name, ...x.was || []].some((n) => sameName(n, name)));
 const isSample = (name) => WHOLE.includes(name) || firstFight().seats.includes(name);  // never among the usual ones
 function remember(name, fights = 0) {
@@ -166,6 +166,71 @@ function rename(from, to) {
   if (p) { p.was = [...p.was || [], from]; p.name = to; }
 }
 
+// ---- What was played: packs and themes ----
+// f.packs: for each theme of the fight { pack, no, name } or null: the pack, its number there, its name. A fight may take themes of several packs.
+// THEMES: the themes of the opened file, written by the page around (full/): { short, full, pack, no } for each theme of the fight.
+const themeAt = (f) => Math.floor(f.q / 5);
+// A theme that is over keeps its record, whatever file is opened later.
+const isOver = (f, t) => f.status === 'done' || t < themeAt(f);
+const themeData = (f, t) => (isOver(f, t) && f.packs[t]) || globalThis.THEMES?.[t] || f.packs[t];
+function recordThemes(f) {
+  if (f.status === 'done') return;
+  for (let t = 0; t < f.themes; t++) {
+    const x = globalThis.THEMES?.[t];
+    if (x?.pack && !(isOver(f, t) && f.packs[t])) f.packs[t] = { pack: x.pack, no: x.no, name: x.short };
+  }
+}
+const playedOf = (f) => (isPlayed(f) ? f.packs.slice(0, f.status === 'done' ? f.themes : usedThemes(f)).filter((x) => x?.pack) : []);
+const themeKey = (x) => `${x.pack}\n${x.no}`;
+// The themes of the other fights, of the old sets too: a new fight goes on after them.
+const playedElsewhere = (f) => [...T.fights.filter((x) => x !== f).flatMap(playedOf).map(themeKey), ...oldSets().flatMap((s) => s.themes || [])];
+// «Пакет: 1–3, 5»
+const packsText = (f) => packsLine(playedOf(f));
+function packsLine(packs) {
+  const by = new Map();
+  for (const x of packs) if (x?.pack) by.set(x.pack, [...by.get(x.pack) || [], +x.no]);
+  return [...by].map(([pack, all]) => {
+    const runs = [];
+    for (const n of all) if (n) { if (runs.at(-1)?.[1] === n - 1) runs.at(-1)[1] = n; else runs.push([n, n]); }
+    return `${pack}${runs.length ? `: ${all.length > 1 ? 'темы' : 'тема'} ${runs.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')}` : ''}`;
+  }).join('; ');
+}
+// The same line typed by hand, for a pack that was not opened or could not be read: a map for packsFrom, or what is wrong.
+function readLine(line, f) {
+  const d = new Map();
+  let t = 0;
+  for (const part of line.split(/[;\n]/).map(tidy).filter(Boolean)) {
+    const [, pack, list] = /^(.+?)[\s:,]*(?<![\p{L}])тем[аы]?[\s:]*(\d[\d\s,–—-]*)$/iu.exec(part) || /^(.+?)\s*:\s*(\d[\d\s,–—-]*)$/.exec(part) || [, part.replace(/\s*:$/, ''), ''];
+    const runs = list.replace(/\s*[–—-]\s*/g, '-').split(/[\s,]+/).filter(Boolean).map((x) => /^(\d+)(?:-(\d+))?$/.exec(x));
+    if (runs.some((r) => !r || !+r[1] || +(r[2] ?? r[1]) < +r[1])) return `Не получилось разобрать номера: ${list}`;
+    const count = runs.reduce((s, r) => s + (+(r[2] ?? r[1]) - r[1]) + 1, 0);
+    if (t + Math.max(1, count) > f.themes) return `Тем получается больше, чем в бою: в нём ${f.themes}`;
+    d.set(`pack${t}`, pack);
+    if (!count) t++;
+    for (const [, a, b = a] of runs) for (let no = +a; no <= +b; no++) { d.set(`pack${t}`, pack); d.set(`no${t}`, String(no)); t++; }
+  }
+  // A theme that stays the same keeps its name.
+  if (t) packsFrom(d, f).forEach((x, i) => { const old = f.packs.find((o) => o?.pack && x && themeKey(o) === themeKey(x)); if (old?.name) { d.set(`pack${i}`, x.pack); d.set(`no${i}`, String(x.no || '')); d.set(`name${i}`, old.name); } });
+  return d;
+}
+function packForm(f) {
+  const packs = [...new Set([...T.fights.flatMap((x) => x.packs), ...oldSets().flatMap((s) => (s.themes || []).map((x) => ({ pack: x.split('\n')[0] })))].map((x) => x?.pack).filter(Boolean))];
+  const row = (t) => { const x = f.packs[t] || {}; return `<tr><th>${t + 1}</th><td><input name="pack${t}" value="${esc(x.pack || '')}" list="packs" autocomplete="off" aria-label="Пакет темы ${t + 1}"></td>
+    <td><input name="no${t}" type="number" min="1" value="${x.no || ''}" aria-label="Номер в пакете"></td><td><input name="name${t}" value="${esc(x.name || '')}" autocomplete="off" aria-label="Название темы ${t + 1}"></td></tr>`; };
+  return `<label class="pack-line">Что играли <input name="line" value="${esc(packsLine(f.packs))}" autocomplete="off" placeholder="Название пакета: темы 7–12"></label><p class="hint wrong" id="line-note"></p><table class="pack-form"><thead><tr><th>Тема</th><th>Пакет</th><th>№ в пакете</th><th>Название</th></tr></thead><tbody>${Array.from({ length: f.themes }, (_, t) => row(t)).join('')}</tbody></table>
+    <datalist id="packs">${packs.map((p) => `<option>${esc(p)}</option>`).join('')}</datalist>
+    <p class="hint">Достаточно заполнить первую строку: пустые продолжают предыдущую, тот же пакет и следующая тема.</p>`;
+}
+function packsFrom(d, f) {
+  const out = [];
+  for (let t = 0; t < f.themes; t++) {
+    const [pack, no, name] = ['pack', 'no', 'name'].map((k) => tidy(d.get(`${k}${t}`) || '')), up = out[t - 1];
+    if (pack || no || name) out.push({ pack: pack || up?.pack || '', no: +no || (up && up.no && (!pack || pack === up.pack) ? up.no + 1 : null), name });
+    else out.push(up?.pack ? { pack: up.pack, no: up.no ? up.no + 1 : null, name: '' } : null);
+  }
+  return out;
+}
+
 // ---- «Бои» ----
 const manyFights = (n) => `${n} ${plural(n, 'бой', 'боя', 'боёв')}`;
 let sought = '';  // what is typed in the field: the list shows only those
@@ -214,8 +279,8 @@ function fightsHtml() {
     ['scheme', 'round', `${icon('round')}По кругу`, 'Все по очереди, в том порядке, в котором пришли: каждый бой садятся следующие по кругу.']].map(([act, v, text, tip]) =>
     `<button class="quiet" data-act="${act}" data-v="${v}" data-tip="${tip}" ${here.length ? '' : 'disabled'}>${text}</button>`).join('');
   // In the order they were played. The whole row opens the fight, not only its button.
-  const played = (f, i) => `<tr class="${f === now ? 'now' : ''}" data-act="open" data-i="${i}"><th scope="row">${f.n}</th>${f.seats.map((p, k) =>
-    `<td>${p ? `<div><span title="${esc(p)}">${esc(p)}</span><b class="${won(f, k) && f.status === 'done' ? 'won' : ''}">${num(seatStats(f, k).total)}</b></div>` : ''}</td>`).join('')}<td><button class="quiet" data-act="open" data-i="${i}" aria-label="Открыть бой ${f.n}">Открыть</button></td></tr>`;
+  const played = (f, i) => { const packs = packsText(f); return `<tr class="${packs ? 'with-packs' : ''} ${f === now ? 'now' : ''}" data-act="open" data-i="${i}"><th scope="row">${f.n}</th>${f.seats.map((p, k) =>
+    `<td>${p ? `<div><span title="${esc(p)}">${esc(p)}</span><b class="${won(f, k) && f.status === 'done' ? 'won' : ''}">${num(seatStats(f, k).total)}</b></div>` : ''}</td>`).join('')}<td><button class="quiet" data-act="open" data-i="${i}" aria-label="Открыть бой ${f.n}">Открыть</button></td></tr>${packs ? `<tr class="packs" data-act="open" data-i="${i}"><td></td><td colspan="5">${esc(packs)}</td></tr>` : ''}`; };
   const rows = T.fights.map((f, i) => (isPlayed(f) ? played(f, i) : '')).join('');
   const seatHeads = [0, 1, 2, 3].map((k) => `<th scope="col" ${seatStyle(k)}>P${k + 1}</th>`).join('');
   const old = oldSets().map((s, i) => `<li><span>${esc(s.name)}</span><small>${manyFights(s.fights)}</small><button class="quiet" data-act="open-set" data-i="${i}">Открыть</button></li>`).reverse().join('');
@@ -265,11 +330,13 @@ function resultsHtml() {
   }).join('')}</tr>`).join('');
   const each = fights.map((f) => {
     const place = places(f), order = [0, 1, 2, 3].filter((k) => f.seats[k]).sort((a, b) => place[a] - place[b]);
-    return `<section><h4>Бой ${f.n}${f.status === 'done' ? '' : ' (идёт)'}</h4>
+    const packs = packsText(f), i = T.fights.indexOf(f);
+    return `<section><h4>Бой ${f.n}${f.status === 'done' ? '' : ' (идёт)'}${packs ? `. ${esc(packs)}` : ''}<button class="link ${packs ? 'pen' : ''}" ${packs ? 'title="Изменить"' : ''} data-act="packs" data-i="${i}" aria-label="${packs ? 'Изменить' : 'Записать'}, что играли в бою ${f.n}">${packs ? icon('edit') : 'Записать, что играли'}</button></h4>
       <div class="scroll">${table('one', shared)}<thead><tr><th></th>${sumHead}${both}${values}</tr></thead><tbody>
       ${order.map((k) => `<tr><th><div><small>P${k + 1}</small>${name(f.seats[k])}</div></th>${cell(placeText(f, k))}${sums(seatStats(f, k))}${answers(seatStats(f, k))}</tr>`).join('')}</tbody></table></div></section>`;
   }).join('');
   return `<div class="head"><h2 class="set-name">${esc(T.name)}</h2></div>
+    <div class="note">${T.note ? `<p>${esc(T.note)}</p>` : ''}<button class="link ${T.note ? 'pen' : ''}" ${T.note ? 'title="Изменить"' : ''} data-act="note" aria-label="${T.note ? 'Изменить запись' : 'Записать'}, что играли за всю игру">${T.note ? icon('edit') : 'Записать, что играли'}</button></div>
     <div class="scroll">${table('', [...shared, 8, 34, 40, 66, 8, ...fights.map(() => each1)])}<thead><tr><th></th>${sumHead}${both}${values}${gap}<th>Бои</th><th>Темы</th><th>Точность</th>${gap}${fights.map((f) => `<th>Бой ${f.n}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
     <h3 class="by">По боям</h3><div class="fights">${each}</div>`;
 }
@@ -382,6 +449,16 @@ const PAGE_ACTIONS = {
     T.ready = true;
     ACTIONS.open({ i: T.fights.indexOf(f) });
   },
+  note: () => { const box = $('#dlg-note'); box.returnValue = 'cancel'; $('#note-text').value = T.note || ''; box.showModal(); },
+  packs: (d) => {
+    const f = T.fights[+d.i], box = $('#dlg-packs');
+    box.returnValue = 'cancel'; box.dataset.i = d.i;
+    $('#packs-of').textContent = `Что играли в бою ${f.n}`;
+    $('#packs-line').value = packsLine(f.packs);
+    checkLine();
+    box.showModal();
+    $('#packs-line').select();
+  },
   people: () => {
     listPeople();
     $('#dlg-people').returnValue = 'cancel';
@@ -406,7 +483,7 @@ function listPeople() {
 // The set on the screen goes to the old ones; the one that is opened leaves them. False: it could not be saved, so nothing changes.
 function putAway(opening = -1) {
   const before = oldSets(), rest = before.filter((_, i) => i !== opening);
-  archive = past().length ? [...rest, { name: T.name, fights: past().length, text: pack() }] : rest;
+  archive = past().length ? [...rest, { name: T.name, fights: past().length, themes: past().flatMap(playedOf).map(themeKey), text: pack() }] : rest;
   if (writeStore(SETS_STORE, archive)) return true;
   archive = before;
   return false;
@@ -476,6 +553,33 @@ document.querySelector('#dlg-people').addEventListener('close', () => {
   for (const [was, now] of rows) if (was !== now) rename(was, now);
   writeStore(PEOPLE_STORE, regulars());
   render();
+});
+// What will be written is shown while it is typed; what cannot be read cannot be saved.
+function checkLine() {
+  const f = T.fights[+$('#dlg-packs').dataset.i], d = readLine($('#packs-line').value, f), bad = typeof d === 'string';
+  $('#packs-note').textContent = bad ? d : d.size ? `Запишется: ${packsLine(packsFrom(d, f))}` : 'Запись будет пустой';
+  $('#packs-ok').disabled = bad;
+}
+document.querySelector('#dlg-note').addEventListener('close', () => { if ($('#dlg-note').returnValue === 'ok') { T.note = $('#note-text').value.trim(); render(); } });
+document.querySelector('#packs-line').addEventListener('input', checkLine);
+document.querySelector('#dlg-packs').addEventListener('close', () => {
+  const f = T.fights[+$('#dlg-packs').dataset.i], line = $('#packs-line').value;
+  if ($('#dlg-packs').returnValue !== 'ok' || line === packsLine(f.packs)) return;
+  const d = readLine(line, f);
+  if (typeof d === 'string') return;
+  f.packs = d.size ? packsFrom(d, f) : [];
+  render();
+});
+// In the form of a fight the line and the rows are two ways to write the same.
+document.addEventListener('input', (e) => {
+  const form = e.target.closest?.('#lineup');
+  if (!form || !/^(line|pack|no)\d*$/.test(e.target.name)) return;
+  const f = F();
+  if (e.target.name !== 'line') { form.line.value = packsLine(packsFrom(new FormData(form), f)); $('#line-note').textContent = ''; form.line.setCustomValidity(''); return; }
+  const d = readLine(form.line.value, f), bad = typeof d === 'string';
+  $('#line-note').textContent = bad ? d : '';
+  form.line.setCustomValidity(bad ? d : '');
+  if (!bad) for (let t = 0; t < f.themes; t++) for (const k of ['pack', 'no', 'name']) form[`${k}${t}`].value = d.get(`${k}${t}`) || '';
 });
 document.querySelector('#dlg-set').addEventListener('close', () => {
   if ($('#dlg-set').returnValue !== 'ok') return;

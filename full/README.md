@@ -10,9 +10,9 @@ The page for a host who reads from the same laptop: the themes of the pack on th
 
 `app.js` has to stay an ordinary script, not a module: the left side reads its names directly.
 
-- reads `F()`, `target()`, `isOpen()`, `zeroOn()`, `firstHalf()`, `zero.q`, `app.base.state`, `emulated()` and `data-theme` of the page;
+- reads `F()`, `target()`, `isOpen()`, `zeroOn()`, `firstHalf()`, `zero.q`, `app.base.state`, `F().packs`, `playedElsewhere()`, `emulated()` and `data-theme` of the page;
 - calls `render()` and `ACTIONS.goto({ q })`;
-- writes `THEMES`: for each theme of the fight `{ short, full, questions: [{ text, answer }, …] }` or `null`. Without `questions` the emulator reads its own.
+- writes `THEMES`: for each theme of the fight `{ short, full, pack, no, questions: [{ text, answer }, …] }` or `null`. `pack` and `no` (the file and the theme's number there) are written down with the fight. Without `questions` the emulator reads its own.
 
 ## Checks
 

@@ -17,7 +17,7 @@ const plural = (n, one, few, many) =>
 
 // ---- Fights ----
 let nextId = 1;
-const fight = (...seats) => ({ seats, answers: [], q: 0, cut: [], status: 'new', themes: USUAL_THEMES, n: 1, sent: null, planned: false,
+const fight = (...seats) => ({ seats, answers: [], q: 0, cut: [], status: 'new', themes: USUAL_THEMES, n: 1, sent: null, packs: [], planned: false,
   log: [], marks: {}, moved: {}, at: {}, final: {}, journal: [], from: 0, strays: [], soft: null, fresh: null, started: false });
 const size = (f) => f.themes * VALUES.length;  // questions in the fight
 // Themes that cannot be removed: already played or being played now.
@@ -50,9 +50,9 @@ function shortName(f, seat, spoken = false) {
 }
 
 // ---- Kept on this computer after every change ----
-const STORE = 'kirjuri', KEPT = ['n', 'seats', 'themes', 'status', 'log', 'marks', 'moved', 'at', 'final', 'sent', 'planned'];
+const STORE = 'kirjuri', KEPT = ['n', 'seats', 'themes', 'status', 'log', 'marks', 'moved', 'at', 'final', 'sent', 'packs', 'planned'];
 let stored = '', mayStore = !SIM;
-const SET = ['name', 'players', 'away', 'ready', 'since', 'way', 'next', 'sample'];
+const SET = ['name', 'players', 'away', 'ready', 'since', 'way', 'note', 'next', 'sample'];
 const pack = () => JSON.stringify({ v: 1, fights: T.fights.map((f) => Object.fromEntries(KEPT.map((k) => [k, f[k]]))), sheet: T.sheet, current, nextId, set: Object.fromEntries(SET.map((k) => [k, T[k]])) });
 function load(text) {
   const d = JSON.parse(text), fights = d.fights.map((x) => ({ ...fight(...x.seats), ...x }));
@@ -735,7 +735,7 @@ const ACTIONS = {
     if (telling) { telling = null; synth.cancel(); }  // the score of the previous fight
     picked = null;
     const f = F();
-    T.fights[current] = { ...fight(...f.seats), themes: f.themes, n: f.n, planned: f.planned };
+    T.fights[current] = { ...fight(...f.seats), themes: f.themes, n: f.n, planned: f.planned, packs: f.packs };
     undo = [];
     app.base.set('idle');
     room.begin(F());
@@ -756,6 +756,7 @@ const ACTIONS = {
   open: (d) => { if (+d.i !== current) room.clear(); current = +d.i; undo = []; picked = null; view = 'fight'; editing = false; },
   finish: () => {
     F().themes = usedThemes(F());  // ended early: drop the themes nobody played
+    F().packs.length = Math.min(F().packs.length, F().themes);
     F().status = 'done';
     replay(F());
     room.playing = false;
@@ -924,8 +925,8 @@ function noticeMove(f) {
 
 // Offered from the end of the question to the next START.
 const scoreHint = (f) => (scoreDue(f) ? `<button class="hint-score ${isPushed('score') ? 'pushed' : ''}" data-act="score">${icon('bell')}${f.q < size(f) ? 'Напомнить счёт' : 'Прочитать финальный счёт'}</button>` : '');
-// THEMES: the names from the pack, { short, full } per theme of the fight; without a pack a theme has only its number.
-const themeTitle = (t, key = 'short') => { const x = globalThis.THEMES?.[t]; return x ? `${t + 1}. ${x[key]}` : `Тема ${t + 1}`; };
+// The names from the pack, see themeData in pages.js; without a pack a theme has only its number.
+const themeTitle = (t, key = 'short') => { const x = themeData(F(), t), name = x?.[key] || x?.name; return name ? `${t + 1}. ${name}` : `Тема ${t + 1}`; };
 const themeName = (q) => themeTitle(Math.floor(q / 5));
 function floorHtml(f) {
   const bar = (cls, style, where, title, note, tools = '') => `<section class="floor ${cls}" ${style} aria-live="assertive">
@@ -1249,7 +1250,7 @@ const TIPS = {
   sheet: 'Пока не работает. После каждого боя приложение будет само записывать результаты в таблицу Google.',
   undo: 'Отменить последнее действие: отметку, исправление или переход. Можно нажать несколько раз.',
   cut: 'Вопрос не считается ни для кого: все плюсы и минусы за него убираются. Например, если вопрос оказался с ошибкой.',
-  edit: 'Исправить имена игроков или номер боя.',
+  edit: 'Исправить имена игроков, номер боя или записать, какие темы играли.',
   next: ['Выключено. Когда отсчёт закончился, вопрос остаётся. К следующему переходите сами: Enter или Shift + →. Нажмите, чтобы переходил сам.', 'Когда отсчёт закончился, текущим сразу становится следующий вопрос. Нажмите, чтобы переходить самому.'],
 };
 function renderFight() {
@@ -1267,7 +1268,7 @@ function renderFight() {
   }
   if (SIM) { part('#sim', simHtml()); drawLog(); }
   const small = (act, text, key = '') => `<button class="quiet" data-act="${act}" data-tip="${TIPS[act]}" aria-label="${text}" ${act === 'undo' && !undo.length ? 'disabled' : ''}>${icon(act)}<span>${text}</span>${key && ` <kbd>${key}</kbd>`}</button>`;
-  part('#fhead', `${navHtml(f)}${f.status === 'done' ? '' : small('edit', 'Имена и номер')
+  part('#fhead', `${navHtml(f)}${f.status === 'done' ? '' : small('edit', 'Имена, номер и темы')
     + (f.log.length ? small('undo', 'Отменить', 'U') + small('cut', 'Снять вопрос', 'X') : '')}${doubtHtml(f)}`);  // the fight is finished from the bar, after the last question
   noticeMove(f);
   const said = app.base.state === 'running' && !still.matches ? $('.floor .said') : null, left = said && copyOf(said);
@@ -1387,10 +1388,10 @@ function showClock() {
 function setupHtml() {
   const f = F(), names = [...new Set([...present(), ...absent(), ...f.seats])].filter(Boolean).sort(byName);
   const picks = f.seats.map((p, i) => `<label class="pick" ${seatStyle(i)}>P${i + 1}<input name="p${i}" value="${esc(p)}" list="names" autocomplete="off" placeholder="—"></label>`).join('');
-  return `<form class="next" id="lineup"><div class="head"><h2>Бой ${f.n}: имена и номер</h2></div>
+  return `<form class="next" id="lineup"><div class="head"><h2>Бой ${f.n}: имена, номер и темы</h2></div>
       <div class="picks">${picks}</div><datalist id="names">${names.map((n) => `<option>${esc(n)}</option>`).join('')}</datalist>
       <div class="go"><label>Номер боя <input name="n" type="number" min="1" max="99" required value="${f.n}"></label>
-        <button class="primary">Сохранить</button>
+        </div>${packForm(f)}<div class="go"><button class="primary">Сохранить</button>
         <button type="button" class="quiet" data-act="cancel">Отмена</button>
         ${f.answers.length ? '<button type="button" class="quiet" data-act="another">Закончить этот бой и начать новый</button>' : ''}</div></form>
     ${SIM ? '' : '<p class="hint foot"><a href="?sim">Попробовать с эмуляцией</a>, без базы. Бои в эмуляции не сохраняются.</p>'}`;
@@ -1407,7 +1408,7 @@ document.addEventListener('submit', (e) => {
   const lost = f.seats.find((p, i) => p && !seats[i] && f.log.some((x) => x.seat === i));
   if (lost) return toast(`У игрока уже есть нажатия: ${lost}`);
   const was = f.seats;
-  Object.assign(f, { n, seats });
+  Object.assign(f, { n, seats, packs: packsFrom(d, f) });
   replay(f);
   corrected(was, seats);
   named.forEach(come);
@@ -1421,6 +1422,7 @@ function render() {
   if (app.second || room.skipping) return;
   writeAddress();
   settle();
+  recordThemes(F());
   renderTop();
   $('#main').dataset.view = view;
   if (view === 'fight') renderFight();

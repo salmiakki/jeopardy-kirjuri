@@ -59,6 +59,22 @@
   </form>
 </dialog>
 
+<dialog id="dlg-note">
+  <form method="dialog">
+    <h2>Что играли</h2>
+    <label>За всю игру, в свободной форме <textarea id="note-text" rows="6" placeholder="Пакеты, темы, кто читал — как удобно"></textarea></label>
+    <menu><button type="button" class="quiet" onclick="this.closest('dialog').close('cancel')">Отмена</button><button value="ok" class="primary">Сохранить</button></menu>
+  </form>
+</dialog>
+<dialog id="dlg-packs">
+  <form method="dialog">
+    <h2 id="packs-of"></h2>
+    <label>Пакет и темы <input id="packs-line" autocomplete="off" placeholder="Название пакета: темы 7–12"></label>
+    <p class="hint">Несколько пакетов через точку с запятой. Можно назвать только первую тему: остальные продолжат по порядку.</p>
+    <p class="hint" id="packs-note" aria-live="polite"></p>
+    <menu><button type="button" class="quiet" onclick="this.closest('dialog').close('cancel')">Отмена</button><button value="ok" class="primary" id="packs-ok">Сохранить</button></menu>
+  </form>
+</dialog>
 <dialog id="dlg-set">
   <form method="dialog">
     <h2>Новая игра</h2>
