@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Время вышло: варианты</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap">
+<style>
+  :root { --k: 1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #17181a; color: #e6e3da; font: 16px/1.4 "Golos Text", system-ui, sans-serif; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 14px; }
+  .bar { display: flex; gap: 10px; margin-bottom: 20px; }
+  .bar button { font: inherit; color: inherit; padding: 7px 14px; border: 1px solid #55585e; border-radius: 8px; background: linear-gradient(#484a4f, #3a3c40); cursor: pointer; }
+  .bar button[aria-pressed=true] { background: #dfe3da; color: #0d0e0d; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); gap: 18px; }
+  .card h2 { font-size: 16px; font-weight: 600; margin: 0 0 2px; } .card p { margin: 0 0 8px; color: #a5a39b; font-size: 14px; }
+  .stage { position: relative; display: flex; align-items: center; gap: 24px; height: 92px; padding: 0 16px; border-radius: 10px; background: #1e1f21; overflow: hidden; }
+  .tape { position: relative; flex: none; display: grid; grid-template-columns: repeat(5, 38px); align-items: center; height: 58px; padding: 0 10px; border-radius: 9px; background: #26282b; text-align: center; font-size: 16px; font-weight: 500; color: #8d8b84; font-variant-numeric: tabular-nums; }
+  .tape i { position: absolute; left: 10px; top: 13px; width: 38px; height: 32px; border-radius: 7px; background: #e6e3da; transform: translateX(38px); }
+  .tape b { position: relative; font-weight: inherit; } .tape .now { color: #1e1f21; font-size: 21px; font-weight: 600; }
+  .say { position: relative; flex: 1; height: 58px; min-width: 0; overflow: hidden; }
+  .say > * { position: absolute; inset: 0 auto 0 0; display: flex; align-items: center; white-space: nowrap; }
+  .digit { font-size: 45px; font-weight: 700; font-variant-numeric: tabular-nums; } .text { font-size: 22px; font-weight: 500; color: #a5a39b; }
+
+  /* every phase: the zero comes (0-.3), stays, the text comes at --at */
+  .gone { --at: .75s; }
+  .gone .tape i { animation: mark calc(.5s * var(--k)) calc(var(--at) * var(--k)) cubic-bezier(.3,1.25,.5,1) both; } @keyframes mark { from { transform: translateX(38px); } to { transform: translateX(76px); } }
+  .gone .one { animation: up calc(.3s * var(--k)) cubic-bezier(.2,.8,.2,1) both; } .gone .zero { animation: below calc(.3s * var(--k)) cubic-bezier(.2,.8,.2,1) both; }
+  .gone .zero > span { animation: up calc(.45s * var(--k)) calc(var(--at) * var(--k)) cubic-bezier(.2,.8,.2,1) both; }
+  .gone .text { animation: below calc(.45s * var(--k)) calc(var(--at) * var(--k)) cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes up { to { transform: translateY(-110%); } } @keyframes below { from { transform: translateY(110%); } }
+
+  .now.gone { --at: 0s; } .now.gone :is(.one, .zero) { display: none; } .now.gone .text { animation: none; }
+
+  .push.gone .zero > span { animation: off calc(.45s * var(--k)) calc(var(--at) * var(--k)) cubic-bezier(.3,.7,.2,1) both; } .push.gone .text { animation: in calc(.45s * var(--k)) calc(var(--at) * var(--k)) cubic-bezier(.3,.7,.2,1) both; }
+  /* always to the right, like the mark on the strip */
+  .say { container-type: inline-size; } @keyframes off { to { transform: translateX(100cqw); } } @keyframes in { from { transform: translateX(-100cqw); } } @keyframes digit-in { from { transform: translateX(-120%); } }
+
+  .flash.gone::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #e6e3da; pointer-events: none; animation: flash calc(.7s * var(--k)) both; } @keyframes flash { 0% { opacity: 0; } 12% { opacity: .5; } 40% { opacity: .04; } 55% { opacity: .3; } 100% { opacity: 0; } }
+
+  .lamp.gone .zero > span { transform-origin: 50% 50%; animation: lamp calc(.55s * var(--k)) calc(.35s * var(--k)) ease-in both; } .lamp.gone { --at: .9s; } .lamp.gone .text { animation: glow calc(.5s * var(--k)) calc(var(--at) * var(--k)) both; }
+  @keyframes lamp { 0% { opacity: 1; } 18% { opacity: .35; } 32% { opacity: .9; } 100% { opacity: 0; filter: blur(5px); transform: scale(.82); } } @keyframes glow { from { opacity: 0; } }
+
+  .ring.gone { --at: .95s; } .ring.gone .zero > span { animation: ring calc(.55s * var(--k)) calc(.3s * var(--k)) both, up calc(.45s * var(--k)) calc(var(--at) * var(--k)) cubic-bezier(.2,.8,.2,1) forwards; }
+  @keyframes ring { 0%, 100% { transform: none; } 15%, 45%, 75% { transform: rotate(-11deg); } 30%, 60%, 90% { transform: rotate(11deg); } }
+
+  /* The text leaves when the base puts its screen out, in 4 s, or at START; the new timer comes the same way */
+  .leave .text { animation: up calc(.45s * var(--k)) cubic-bezier(.2,.8,.2,1) both; } .enter .digit { animation: below calc(.45s * var(--k)) cubic-bezier(.2,.8,.2,1) both; }
+  .now.leave .text { animation: none; visibility: hidden; } .now.enter .digit { animation: none; }
+  .push.leave .text { animation: off calc(.5s * var(--k)) cubic-bezier(.5,0,.8,.4) both; } .push.enter .digit { animation: digit-in calc(.45s * var(--k)) cubic-bezier(.3,.7,.2,1) both; }
+  .lamp.leave .text { animation: dim calc(.6s * var(--k)) ease-in both; } .lamp.enter .digit { animation: glow calc(.4s * var(--k)) both; } @keyframes dim { to { opacity: 0; filter: blur(4px); } }
+  .tape.moved i { transform: translateX(76px); }
+</style>
+</head>
+<body>
+<h1>Время вышло: как сейчас и 5 вариантов</h1>
+<div class="bar"><button id="slow" aria-pressed="false">Медленно</button><button id="again">Ещё раз</button></div>
+<div class="grid" id="grid"></div>
+<script>
+const LIST = [
+  ['now', '0. Сейчас', 'После единицы сразу текст, цифра просто исчезает. Потом так же исчезает текст.'],
+  ['roll', '1. Ноль и прокрутка', 'Цифра докручивается до нуля, ноль стоит полсекунды, снизу приходит текст, потом уходит вверх. Так же, как идёт сам отсчёт.'],
+  ['push', '2. Ноль и сдвиг', 'Всё едет направо, вместе с меткой на ленте: ноль уезжает, за ним слева въезжает текст, потом и он уезжает направо.'],
+  ['flash', '3. Вспышка', 'Как прокрутка, но панель два раза коротко светлеет. Видно, даже если смотреть на игроков.'],
+  ['lamp', '4. Гаснет', 'Ноль мигает и гаснет, как лампа, потом проступает текст. Гаснет он так же. Спокойнее всего.'],
+  ['ring', '5. Будильник', 'Ноль дрожит, как звонящий будильник, и уходит вверх, за ним и текст. Самый игривый.'],
+];
+const grid = document.getElementById('grid'), root = document.documentElement;
+grid.innerHTML = LIST.map(([k, h, p]) => `<section class="card"><h2>${h}</h2><p>${p}</p><div class="stage" data-k="${k}"></div></section>`).join('');
+const stages = [...document.querySelectorAll('.stage')];
+const tape = (at) => `<div class="tape"><i></i>${[10, 20, 30, 40, 50].map((v, i) => `<b class="${i === at ? 'now' : ''}">${v}</b>`).join('')}</div>`;
+let timer, k = 1;
+function count(n, enter = false) {
+  for (const s of stages) { s.className = `stage ${s.dataset.k} ${enter ? 'enter' : ''}`; s.innerHTML = `${tape(1)}<div class="say"><span class="digit">${n}</span></div>`; }
+  timer = setTimeout(() => (n > 1 ? count(n - 1) : gone()), enter ? 900 * k : 700);
+}
+function gone() {
+  for (const s of stages) {
+    s.className = `stage ${s.dataset.k} gone`;
+    s.innerHTML = `${tape(1)}<div class="say"><span class="digit one">1</span><span class="digit zero"><span>0</span></span><span class="text">За 20 время вышло. Следующий…</span></div>`;
+    const at = parseFloat(getComputedStyle(s).getPropertyValue('--at')) * 1000 * k;
+    setTimeout(() => s.querySelectorAll('.tape b').forEach((b, i) => { b.className = i === 2 ? 'now' : ''; }), at + (at ? 90 * k : 0));
+  }
+  timer = setTimeout(() => {
+    for (const s of stages) { s.className = `stage ${s.dataset.k} leave`; const row = s.querySelector('.tape'); row.classList.add('moved'); s.querySelectorAll('.digit').forEach((d) => d.remove()); }
+    timer = setTimeout(() => count(3, true), 1500 * k);
+  }, 3400 * k);
+}
+const restart = () => { clearTimeout(timer); count(3); };
+document.getElementById('again').onclick = restart;
+document.getElementById('slow').onclick = (e) => { k = k === 1 ? 3 : 1; root.style.setProperty('--k', k); e.currentTarget.setAttribute('aria-pressed', k !== 1); restart(); };
+if (location.hash === '#shot') { gone(); clearTimeout(timer); document.getAnimations().forEach((a) => { a.pause(); a.currentTime = +new URLSearchParams(location.search).get('t') || 880; }); } else count(3);
+</script>
+</body>
+</html>

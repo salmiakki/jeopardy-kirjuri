@@ -1,0 +1,82 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Текст после нуля: варианты</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap">
+<style>
+body { margin: 0; padding: 24px; background: #17181a; color: #e8e6dc; font: 16px/1.4 "Golos Text", system-ui, sans-serif; }
+h1 { font-size: 22px; margin: 0 0 6px; } h2 { font-size: 16px; margin: 0 0 1px; } p { margin: 0 0 8px; color: #a3a198; font-size: 14px; max-width: 1200px; }
+.tools { margin: 12px 0 20px; } .tools button { font: inherit; color: inherit; background: #3a3b40; border: 1px solid #55565c; border-radius: 8px; padding: 7px 14px; margin-right: 8px; cursor: pointer; }
+.tools button[aria-pressed=true] { background: #e8e6dc; color: #17181a; }
+#list { display: grid; grid-template-columns: repeat(auto-fit, minmax(700px, 1fr)); gap: 22px 18px; max-width: 1500px; } #list p { min-height: 40px; }
+.card { display: flex; align-items: center; gap: 24px; background: #1e1f21; border-radius: 10px; padding: 12px 14px; }
+.tape { --w: 42px; position: relative; width: calc(5 * var(--w)); height: 34px; background: #27282c; border-radius: 10px; padding: 10px 12px; flex: none; }
+.tape u, .mark { position: absolute; top: 11px; width: var(--w); height: 32px; line-height: 32px; text-align: center; text-decoration: none; }
+.tape u { font-weight: 600; color: #8d8b83; z-index: 2; } .mark { border-radius: 7px; background: #e8e6dc; z-index: 1; }
+.say { position: relative; flex: 1; height: 54px; overflow: hidden; } .say > * { position: absolute; left: 0; top: 0; height: 54px; line-height: 54px; white-space: nowrap; visibility: hidden; }
+.digit { font-size: 42px; font-weight: 700; transform-origin: 50% 55%; } .text { font-size: 25px; font-weight: 500; color: #a3a198; } .text span { display: inline-block; white-space: pre; }
+</style>
+<h1>Текст после нуля: как сейчас и 5 вариантов</h1>
+<p>Ноль дрожит везде одинаково. Отличается то, как ноль сменяется текстом и как текст уходит после START. Текст стоит до START или нажатия, здесь для примера 3,5 секунды. Если нажал игрок, имя во всех вариантах появляется сразу, без анимации.</p>
+<div class="tools"><button id="slow" aria-pressed="false">Медленно</button><button id="again">Ещё раз</button></div>
+<div id="list"></div>
+<script>
+const VARIANTS = [
+  ['now', '0. Сейчас', 'Ноль пропадает, текст появляется сразу. Уходит так же.'],
+  ['fade', '1. Проявление', 'Ноль гаснет, текст проступает на том же месте. Ничего не движется, спокойнее всего.'],
+  ['push', '2. Из ленты', 'Текст выезжает слева, от ленты, и выталкивает ноль направо. Всё едет в одну сторону с меткой.'],
+  ['roll', '3. Прокрутка', 'Ноль уходит вверх, текст приходит снизу. Так же, как сменяются цифры отсчёта.'],
+  ['wipe', '4. Шторка', 'Текст открывается слева направо, сами буквы стоят на месте.'],
+  ['words', '5. По словам', 'Сначала «За 20 время вышло.», потом вместе с переездом метки «Следующий…». Видны две разные новости.'],
+];
+const W = 42, ROLL = 700, RING = 1000, OUT = 1750, START = 5600, ALL = 7200;
+const slow = document.querySelector('#slow'), at = new URLSearchParams(location.search).get('t');
+let all = [], timer;
+document.querySelector('#list').innerHTML = VARIANTS.map(([kind, name, about]) => `<div><h2>${name}</h2><p>${about}</p><div class="card" data-kind="${kind}"><div class="tape"><div class="mark" style="left:${12 + 2 * W}px"></div>${[10, 20, 30, 40, 50].map((v, i) => `<u style="left:${12 + i * W}px">${v}</u>`).join('')}</div>
+  <div class="say"><div class="digit one">1</div><div class="digit zero">0</div><div class="text"><span>За 20 время вышло. </span><span>Следующий…</span></div><div class="digit seven">7</div></div></div></div>`).join('');
+const add = (el, frames, delay, duration, easing = 'linear') => all.push(el.animate(frames, { delay, duration, easing }));
+const seen = (el, from, to) => add(el, [{ visibility: 'visible' }, { visibility: 'visible' }], from, to - from);
+const SOFT = 'cubic-bezier(.2,.8,.2,1)', RUN = 'cubic-bezier(.3,1.25,.5,1)';
+const ON = { color: '#17181a', fontWeight: 700, fontSize: '20px' }, OFF = { color: '#8d8b83', fontWeight: 600, fontSize: '16px' };
+function play(card) {
+  const { kind } = card.dataset, $ = (s) => card.querySelector(s), one = $('.one'), zero = $('.zero'), text = $('.text'), seven = $('.seven'), us = card.querySelectorAll('u'), [first, second] = text.children;
+  const y = (n) => `translateY(${n}%)`, x = (n) => `translateX(${n})`;
+  seen(one, 0, ROLL + 300); add(one, [{ transform: y(0) }, { transform: y(-100) }], ROLL, 300, SOFT);
+  add(zero, [{ transform: y(100) }, { transform: y(0) }], ROLL, 300, SOFT);
+  add(zero, [0, -11, 11, -11, 11, -11, 11, 0].map((n) => ({ transform: `rotate(${n}deg)` })), RING, 600);
+  // the mark moves together with the text; in the last variant with its second half
+  const move = kind === 'words' ? OUT + 700 : OUT;
+  add($('.mark'), [{ transform: x(`${-W}px`) }, { transform: x(`${-W}px`) }], 0, move); add($('.mark'), [{ transform: x(`${-W}px`) }, { transform: x('0') }], move, 500, RUN);
+  add(us[1], [ON, ON], 0, move); add(us[1], [ON, OFF], move, 350); add(us[2], [OFF, OFF], 0, move); add(us[2], [OFF, ON], move, 350); add(us[2], [ON, ON], move + 350, ALL);
+  const IN = { now: 0, fade: 350, push: 450, roll: 400, wipe: 450, words: 250 }[kind], AWAY = { now: 0, fade: 200, push: 250, roll: 250, wipe: 250, words: 200 }[kind];
+  seen(zero, ROLL, OUT + (kind === 'wipe' ? 0 : kind === 'words' ? 0 : IN)); seen(text, OUT, START + AWAY); seen(seven, START, ALL);
+  if (kind === 'fade') {
+    add(zero, [{ opacity: 1 }, { opacity: 0 }], OUT, IN * 0.6); add(zero, [{ opacity: 0 }, { opacity: 0 }], OUT + IN * 0.6, IN); add(text, [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], OUT, IN);
+    add(text, [{ opacity: 1 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }], START, AWAY); add(seven, [{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], START, AWAY);
+  }
+  if (kind === 'push') {
+    const wide = text.offsetWidth + 24;
+    add(zero, [{ transform: x('0') }, { transform: x(`${wide}px`) }], OUT, IN, SOFT); add(text, [{ transform: x(`${-wide}px`) }, { transform: x('0') }], OUT, IN, SOFT);
+    add(text, [{ transform: x('0') }, { transform: x(`${card.querySelector('.say').offsetWidth}px`) }], START, AWAY, 'ease-in'); add(seven, [{ transform: x('-140%') }, { transform: x('0') }], START, AWAY, SOFT);
+  }
+  if (kind === 'roll') {
+    add(zero, [{ transform: y(0) }, { transform: y(-100) }], OUT, IN, SOFT); add(text, [{ transform: y(100) }, { transform: y(0) }], OUT, IN, SOFT);
+    add(text, [{ transform: y(0) }, { transform: y(-100) }], START, AWAY, SOFT); add(seven, [{ transform: y(100) }, { transform: y(0) }], START, AWAY, SOFT);
+  }
+  if (kind === 'wipe') {
+    add(text, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], OUT, IN, 'ease-out');
+    add(text, [{ clipPath: 'inset(0 0 0 0%)' }, { clipPath: 'inset(0 0 0 100%)' }], START, AWAY, 'ease-in'); add(seven, [{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], START, AWAY);
+  }
+  if (kind === 'words') {
+    add(first, [{ opacity: 0 }, { opacity: 1 }], OUT, IN); add(second, [{ opacity: 0 }, { opacity: 0 }], OUT, 700); add(second, [{ opacity: 0, transform: x('-14px') }, { opacity: 1, transform: x('0') }], OUT + 700, 350, SOFT);
+    add(text, [{ opacity: 1 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }], START, AWAY); add(seven, [{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], START, AWAY);
+  }
+}
+function show() {
+  clearTimeout(timer); all.forEach((a) => a.cancel()); all = [];
+  document.querySelectorAll('.card').forEach(play);
+  const rate = slow.getAttribute('aria-pressed') === 'true' ? 0.35 : 1;
+  all.forEach((a) => { a.playbackRate = rate; if (at !== null) { a.pause(); a.currentTime = +at; } });
+  if (at === null) timer = setTimeout(show, ALL / rate);
+}
+slow.onclick = () => { slow.setAttribute('aria-pressed', slow.getAttribute('aria-pressed') !== 'true'); show(); };
+document.querySelector('#again').onclick = show;
+document.fonts.ready.then(show);
+</script></html>

@@ -1,0 +1,85 @@
+/* Kirjuri as Norton Commander: a mockup. The usual styles lie in the layer "old" and are switched off for the app itself;
+   the emulator above it keeps them. Font: PxPlus IBM VGA 9x16 by VileR, int10h.org, CC BY-SA 4.0. */
+@font-face { font-family: VGA; src: url(vga.woff) format("woff"); }
+:root { --blue: #0000aa; --cyan: #00aaaa; --light: #55ffff; --yellow: #ffff55; --grey: #aaaaaa; --dark: #555555; --red: #aa0000; --pink: #ff5555; --bar: 32px;
+  --p1: #aa0000; --p2: #5555ff; --p3: #ffff55; --p4: #aa00aa; }
+:where(.top, main, #toast, dialog), :where(.top, main, #toast, dialog) :where(:not(svg, svg *)) { all: revert; }
+:where(.top, main, #toast, dialog) :where(*)::before, :where(.top, main, #toast, dialog) :where(*)::after { all: revert; }
+:where(.top, main, #toast, dialog) :where(*) { box-sizing: border-box; font: inherit; color: inherit; margin: 0; padding: 0; }
+:where(.top, main, #toast, dialog) :where(button) { background: none; border: 0; cursor: pointer; text-align: inherit; white-space: nowrap; }
+body.nc { margin: 0; background: var(--blue); }
+.nc :is(.top, main, #toast, dialog) { font: 16px/20px VGA, Menlo, Consolas, monospace; -webkit-font-smoothing: none; font-smooth: never; color: var(--light); }
+.nc :is(.top, main) svg { display: none; }
+.nc :is(.top, main) button:focus-visible { outline: 1px solid var(--yellow); }
+
+/* The menu */
+.nc .top { display: flex; align-items: center; gap: 0 18px; min-height: 24px; padding: 2px 9px; background: var(--cyan); color: #000; }
+.nc .brand { color: var(--yellow); } .nc .proto { display: none; } .nc #fhead { display: flex; gap: 0 18px; align-items: center; } .nc #fhead h1 { color: #fff; }
+.nc .top kbd { color: var(--yellow); margin-left: 5px; } .nc .top button:hover:not(:disabled) { background: #000; color: #fff; } .nc .top button:disabled { color: var(--dark); }
+.nc .links { display: flex; gap: 18px; margin-left: auto; } .nc .links s { text-decoration: none; color: var(--dark); }
+.nc .voice::before { content: "♪ "; } .nc .voice[aria-pressed=false] { color: var(--dark); text-decoration: line-through; } .nc .voice > span { white-space: pre; } .nc .voice u { text-decoration: none; }
+.nc .voice, .nc .voice > span { display: inline-flex; gap: 1ch; } .nc .voice > span { gap: 1ch; } .nc .modes { display: grid; } .nc .modes b { grid-area: 1 / 1; visibility: hidden; } .nc .modes .now { visibility: visible; }
+.nc .links .connected, .nc .top .links .connected:disabled { color: #fff; } .nc .connected::before { content: "√ "; } .nc .links .off { background: var(--red); color: var(--yellow); padding: 0 9px; }
+.nc .doubt { display: flex; gap: 9px; align-items: center; background: var(--red); color: #fff; padding: 0 9px; } .nc .doubt b { color: var(--yellow); } .nc .doubt button { background: var(--grey); color: #000; padding: 0 9px; } .nc .doubt small { margin-right: 9px; }
+
+/* The panels */
+.nc main { display: grid; grid-template-columns: minmax(0, 1fr) 922px; gap: 14px 9px; align-items: stretch; padding: 14px 9px calc(var(--bar) + 40px); }
+.nc main > div { min-width: 0; } .nc :is(#floor, #stats, #log) { grid-column: 1 / -1; }
+.nc :is(.floor, #seats, #board, .stats, .log) { position: relative; border: 4px double var(--light); padding: 12px 9px 8px; }
+.nc :where(.floor, #seats, #board, .stats, .log)::before { content: " Вопрос "; position: absolute; top: -12px; left: 50%; transform: translateX(-50%); white-space: pre; background: var(--blue); color: var(--light); padding: 0; line-height: 20px; }
+.nc #seats::before { content: " Игроки "; } .nc #board::before { content: " Таблица боя "; } .nc .stats::before { content: " Статистика по номиналам "; } .nc .log::before { content: " Журнал "; }
+.nc .floor.p::before { content: " Отвечает "; background: var(--cyan); color: #000; } .nc .floor.running::before { content: " Отсчёт "; background: var(--cyan); color: #000; }
+
+/* The question and who answers */
+.nc .floor { display: flex; align-items: center; gap: 27px; min-height: 84px; }
+.nc .where { display: flex; align-items: center; gap: 9px; flex: none; } .nc .where > span { width: 15ch; text-align: center; color: var(--yellow); white-space: nowrap; } .nc .where > span b { margin-left: 1ch; color: #fff; } .nc .where kbd { color: var(--cyan); margin-left: 1ch; }
+.nc .where button { color: var(--light); } .nc .where button:first-child::before { content: "[◄]"; } .nc .where button:last-child::before { content: "[►]"; } .nc .where button:hover, .nc .where .chosen { background: var(--cyan); color: #000; } .nc .where button:disabled { color: var(--cyan); background: none; } .nc .where.picking { outline: 1px solid var(--yellow); }
+.nc .who { display: flex; align-items: center; gap: 14px; font-size: 32px; line-height: 36px; color: #fff; white-space: nowrap; } .nc .floor.running .who { color: var(--yellow); } .nc .who-no { background: var(--pc); color: var(--pt); padding: 0 9px; }
+.nc .what { min-width: 0; } .nc .note { color: var(--yellow); } .nc .note:empty { display: none; } .nc .note button { text-decoration: underline; } .nc .tag { color: #fff; }
+.nc .lates { width: 30ch; display: grid; grid-template-columns: auto auto auto; justify-content: start; gap: 0 1ch; line-height: 16px; } .nc .lates b { color: var(--yellow); text-align: right; white-space: nowrap; }
+.nc .side { margin-left: auto; background: var(--grey); } .nc .answers.side button { flex-direction: row; background: var(--grey); color: #000; padding: 0 9px; } .nc .answers.side button > b { background: none; margin: 0; padding: 0; } .nc .answers.side kbd, .nc .answers.side kbd + kbd { display: inline; color: var(--red); } .nc .floor > .idle:not(.where) { display: flex; gap: 9px; margin-left: auto; } .nc .floor > .idle:not(.where) button { background: var(--grey); color: #000; padding: 0 9px; } .nc .floor > .idle:not(.where) button::before { content: "[ "; } .nc .floor > .idle:not(.where) button::after { content: " ]"; }
+
+/* The keys at the bottom, and the command line above them */
+.nc .answers:not(.side) { position: fixed; z-index: 8; left: 0; right: 0; bottom: 0; height: var(--bar); display: grid; grid-template-columns: repeat(5, 1fr); background: #000; font-size: 32px; line-height: var(--bar); }
+.nc .answers button { display: flex; flex-direction: row-reverse; background: #000; color: var(--grey); min-width: 0; overflow: hidden; }
+.nc .answers button > b { flex: 1; background: var(--cyan); color: #000; padding: 0 9px; overflow: hidden; margin-right: 9px; } .nc .answers button > span { padding: 0 4px 0 9px; } .nc .answers kbd + kbd { display: none; }
+.nc .answers button:disabled > b { color: #006a6a; } .nc .answers button:not(:disabled):hover > b { background: var(--light); } .nc .answers .chosen > b { background: #fff; } .nc .answers .pushed > b, .nc .answers .pushed:disabled > b { background: var(--yellow); color: #000; }
+.nc main::after { content: "C:\\СИ\\БОЙ1>_"; position: fixed; z-index: 7; left: 0; right: 0; bottom: var(--bar); height: 24px; line-height: 24px; padding: 0 9px; background: #000; color: var(--grey); }
+.nc .needs { color: var(--yellow); padding-top: 9px; }
+
+/* The players: a list with columns, the one who answers is under the cursor */
+.nc #seats { display: block; } .nc .aloud { width: 100%; } .nc .seat { display: grid; grid-template-columns: 3ch minmax(0, 1fr) 6ch 12ch; gap: 0 1ch; width: 100%; padding: 0 4px; line-height: 22px; } .nc .seat .n { overflow: hidden; text-overflow: ellipsis; color: var(--light); }
+.nc .seat .p { color: var(--yellow); } .nc .seat .sc { display: contents; } .nc .seat .s { text-align: right; color: #fff; } .nc .seat small { display: grid; grid-template-columns: 1fr 1fr; text-align: right; border-left: 1px solid var(--light); }
+.nc .seat .minus { color: var(--pink); } .nc .seat.on { background: var(--cyan); } .nc .seat.on :is(.p, .n, .s, .plus, .minus) { color: #000; }
+.nc .aloud { border-top: 1px solid var(--light); margin-top: 6px; padding: 6px 4px 0; } .nc .aloud::before { content: "♪ "; } .nc .aloud:hover { color: var(--yellow); }
+
+/* The table */
+.nc table { border-collapse: collapse; } .nc .protocol + .protocol, .nc .scroll + .scroll { margin-top: 12px; } .nc :is(th, td) { font-weight: normal; padding: 0; text-align: right; height: 22px; white-space: nowrap; }
+.nc .protocol { table-layout: auto; width: auto !important; } .nc .protocol col { width: auto; } .nc .protocol .name { text-align: left; padding-right: 1ch; color: var(--light); } .nc .protocol .seat-no { color: var(--yellow); margin-right: 1ch; }
+.nc .protocol :is(.theme, .vals th) { color: var(--yellow); } .nc .protocol .theme { text-align: center; } .nc .protocol .theme.now { color: #fff; } .nc .protocol .vals button { width: 100%; text-align: center; } .nc .protocol .vals .cur { background: var(--cyan); color: #000; }
+.nc .protocol :is(.first, .theme, .total) { border-left: 1px solid var(--light); } .nc .c { display: block; width: 3ch; height: 22px; text-align: center; line-height: 22px; } .nc .c:hover, .nc .c:focus { background: var(--cyan); color: #000; outline: 0; }
+.nc .c.ok { color: #fff; } .nc .c.no, .nc .c.maybe { color: var(--pink); } .nc .c.moot { color: var(--cyan); text-decoration: line-through; } .nc .c.open { color: var(--yellow); }
+.nc .protocol .part { width: 5ch; padding-right: 4px; color: var(--cyan); } .nc .protocol .total { width: 7ch; padding-right: 4px; color: #fff; }
+.nc .tools { display: flex; flex-wrap: wrap; gap: 4px 18px; padding-top: 12px; } .nc .tools button::before { content: "[ "; } .nc .tools button::after { content: " ]"; } .nc .tools button:hover { background: var(--cyan); color: #000; } .nc .tools span { display: none; }
+
+/* Statistics and the journal */
+.nc .stats h3 { display: none; } .nc .stats :is(th, td) { padding-right: 5px; } .nc .stats :is(th, td) { min-width: 5ch; padding-left: 1ch; } .nc .stats tr:first-child th { color: var(--yellow); } .nc .stats .name { text-align: left; } .nc .stats .total { color: #fff; } .nc .stats .minus { color: var(--pink); } .nc .stats :is(th, td):is(:nth-child(5), :nth-child(7), :nth-child(12)) { border-left: 1px solid var(--light); }
+.nc .log summary { cursor: pointer; } .nc .log summary::marker { content: "► "; } .nc .log details[open] > summary::marker { content: "▼ "; } .nc .log .minus { color: var(--pink); } .nc .log select { background: var(--cyan); color: #000; border: 0; }
+
+/* Boxes: messages, hints, dialogs */
+.nc :is(#toast, dialog, .top [data-tip]::after, main [data-tip]::after) { background: var(--grey); color: #000; box-shadow: 14px 14px 0 rgb(0 0 0 / .55); }
+.nc #toast { position: fixed; z-index: 30; left: 50%; bottom: 120px; transform: translateX(-50%); border: 4px double #000; padding: 10px 18px; max-width: 80vw; } .nc #toast:empty { display: none; }
+.nc :is(.top, main) [data-tip] { position: relative; } .nc :is(.top, main) [data-tip]::after { content: attr(data-tip); position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; width: max-content; max-width: 36ch; padding: 4px 9px; white-space: normal; visibility: hidden; } .nc :is(.top, main) [data-tip]:hover::after { visibility: visible; transition: visibility 0s .5s; }
+.nc #fhead [data-tip]::after { right: auto; left: 0; } .nc .answers [data-tip]::after { display: none; }
+.nc dialog { border: 4px double #000; padding: 14px 18px; max-width: 70ch; } .nc dialog::backdrop { background: rgb(0 0 0 / .4); } .nc dialog button { background: var(--cyan); padding: 0 9px; }
+
+@media (max-width: 1240px) { .nc .answers:not(.side) { font-size: 16px; } }
+@media (max-width: 1300px) { .nc main { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1100px) { .nc main { grid-template-columns: minmax(0, 1fr); } .nc .lates { width: 11ch; grid-template-columns: auto auto; } .nc .lates span { display: none; } .nc .floor { gap: 14px; } .nc .where > span { width: 13ch; } }
+@media (max-width: 1000px) { .nc .top, .nc #fhead, .nc .links { gap: 0 9px; } .nc .voice i, .nc .links button:has(> s), .nc #fhead [data-act=edit], .nc .brand { display: none; } .nc .stats :is(th, td) { min-width: 0; padding-left: 9px; } .nc .scroll { overflow-x: auto; } }
+@media (max-width: 800px) { .nc .who { font-size: 16px; } }
+@media (max-width: 1000px) {
+  .nc .protocol .seat-no { display: none; } .nc .protocol .name { padding-right: 4px; } .nc .c { width: 22px; } .nc .protocol .part { width: 4ch; padding-right: 2px; } .nc .protocol .total { width: 5ch; padding-right: 0; }
+  .nc .stats th[title] span { display: none; } .nc .stats th[title]::after { content: "√"; } .nc .stats th[title] + th[title]::after { content: "x"; }
+  .nc .protocol { width: 100% !important; } .nc .stats :is(th, td) { padding-right: 2px; }
+}

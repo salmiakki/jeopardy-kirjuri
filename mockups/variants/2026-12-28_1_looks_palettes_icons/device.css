@@ -1,0 +1,22 @@
+/* Device: the front panel that belongs to the base. Keys have travel, the display is recessed, lamps show players. */
+:root { --bg: #2b2c2e; --panel: #2b2c2e; --raised: #3a3b3e; --line: #17181a; --text: #eceae4; --muted: #b3b1aa; --ok: #eceae4; --no: #eceae4; --wait: #eceae4;
+  --p4: #9b3fc4; --r: 5px; --glass: #0d0e0d; --cond: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif; --key: inset 0 1px 0 rgb(255 255 255 / .16), 0 5px 0 #131415, 0 8px 10px rgb(0 0 0 / .35); }
+body { font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
+.top { border-bottom: 2px solid var(--line); box-shadow: 0 1px 0 rgb(255 255 255 / .07); padding-block: 6px; } .top nav button[aria-current] { background: var(--glass); }
+h1 { font: 700 26px var(--cond); } kbd { border: 0; padding: 0; opacity: .7; }
+.quiet, .tools button { border: 0; background: var(--raised); box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 2px 0 #131415; }
+.sim { border: 0; padding: 0; }
+.floor, .floor.running { background: var(--glass); border-radius: 6px; min-height: 124px; padding: 14px 24px; box-shadow: inset 0 3px 8px #000, 0 1px 0 rgb(255 255 255 / .12); }
+.floor.p { background: var(--glass); color: var(--text); border-left: 26px solid var(--pc); }
+.what .who { font: 700 56px/1.05 var(--cond); } .floor.p .who { color: color-mix(in oklab, var(--pc) 72%, white); } .floor:not(.p):not(.running) .who { color: #85847e; font-weight: 500; }
+.where span { width: 92px; } .where b { font: 700 52px/1 var(--cond); } .where button { background: var(--raised); }
+.answers { gap: 14px; margin: 18px 0 26px; } .answers button { height: 94px; border: 0; border-radius: 7px; background: #47494c; color: var(--text); box-shadow: var(--key); transition: transform .05s; }
+.answers button:active { transform: translateY(4px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 1px 0 #131415; } .answers b { font: 700 32px/1.1 var(--cond); } .answers .maybe b { font-size: 20px; }
+.answers .chosen, .answers .prev.chosen, .answers .next.chosen { background: #eceae4; color: #1b1c1d; box-shadow: var(--key); }
+.seats { gap: 14px; } .seat, .seat.on { border: 0; border-radius: 6px; background: var(--raised); box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 3px 0 #131415; }
+.seat::before { content: ""; flex: none; width: 20px; height: 20px; border-radius: 50%; background: color-mix(in srgb, var(--pc) 55%, #111); box-shadow: inset 0 1px 3px rgb(0 0 0 / .6); }
+.seat.on::before { background: var(--pc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc) 45%, transparent); } .seat .p { display: none; } .seat .n { font: 500 19px/1.1 var(--cond); } .seat .s { font: 700 38px/1 var(--cond); } .plus, .minus { color: var(--muted); }
+.protocol { background: var(--glass); border-radius: 6px; box-shadow: inset 0 2px 6px #000; --line: #2c2d2c; } .protocol .part { background: none; } .protocol .name { font: 500 17px/1 var(--cond); } .protocol .total { font: 700 22px var(--cond); } .protocol .vals .total { font: 400 14px "IBM Plex Sans", sans-serif; }
+.protocol .vals .cur button { background: #eceae4; color: #111; }
+.c.ok, .c.ok:hover:not(:disabled) { background: #eceae4; color: #111; box-shadow: inset 0 0 0 3px var(--glass); border-radius: 6px; } .c.no, .c.no:hover:not(:disabled) { background: none; color: var(--text); box-shadow: inset 0 0 0 3px var(--glass), inset 0 0 0 5px #74736d; border-radius: 6px; }
+.c.open, .c.maybe { background: none; color: var(--text); box-shadow: inset 0 0 0 3px var(--text); }

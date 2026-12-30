@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kirjuri: Прибор</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;700&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="current/style.css">
+<link rel="stylesheet" href="device.css">
+</head>
+<body>
+<header class="top">
+  <button class="tournament" data-act="open-new" title="Создать новый турнир"><span id="tname"></span></button>
+  <nav id="nav" aria-label="Разделы"></nav>
+  <div class="links" id="links"></div>
+</header>
+<main id="main"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<dialog id="dlg-new">
+  <form method="dialog">
+    <h2>Новый турнир</h2>
+    <p class="hint">Скрипт скопирует вкладку «Шаблон» и впишет игроков. Старые турниры не изменятся.</p>
+    <div class="pair">
+      <label>Номер <input id="new-num" type="number" min="1" value="52"></label>
+      <label>Дата <input id="new-date" type="date" value="2027-01-10"></label>
+    </div>
+    <label>Игроки, по одному в строке <textarea id="new-players" rows="8"></textarea></label>
+    <menu><button value="cancel" class="quiet">Отмена</button><button value="ok" class="primary">Создать вкладку</button></menu>
+  </form>
+</dialog>
+
+<dialog id="dlg-link">
+  <form method="dialog">
+    <h2>Подключения</h2>
+    <fieldset><legend>База с кнопками</legend>
+      <p class="hint">Подключите базу по USB и выберите её в окне браузера.</p>
+      <button type="button" class="quiet" data-act="toggle-base" id="base-btn"></button>
+    </fieldset>
+    <fieldset><legend>Таблица Google</legend>
+      <label>Адрес скрипта <input type="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label>Ваш токен <input type="password" autocomplete="off" placeholder="Вставьте токен"></label>
+      <label class="check"><input type="checkbox" checked> Запомнить на этом ноутбуке</label>
+      <button type="button" class="quiet" data-act="toggle-net" id="net-btn"></button>
+    </fieldset>
+    <menu><button class="primary">Готово</button></menu>
+  </form>
+</dialog>
+<script src="current/sim.js"></script>
+<script src="current/app.js"></script>
+<script src="scene.js"></script>
+</body>
+</html>

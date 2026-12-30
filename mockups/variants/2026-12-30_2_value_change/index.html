@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Смена номинала: варианты</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap">
+<style>
+  :root { --k: 1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #1e1f21; color: #e6e3da; font: 16px/1.4 "Golos Text", system-ui, sans-serif; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 14px; }
+  .bar { display: flex; gap: 10px; margin-bottom: 20px; }
+  .bar button { font: inherit; color: inherit; padding: 7px 14px; border: 1px solid #55585e; border-radius: 8px; background: linear-gradient(#484a4f, #3a3c40); cursor: pointer; }
+  .bar button[aria-pressed=true] { background: #dfe3da; color: #0d0e0d; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; }
+  .card { background: #27282c; border-radius: 14px; padding: 16px 18px; }
+  .card h2 { font-size: 16px; font-weight: 600; margin: 0 0 2px; } .card p { margin: 0; color: #a5a39b; font-size: 14px; min-height: 40px; }
+  .stage { height: 116px; display: grid; place-content: center; justify-items: center; margin-top: 10px; border-radius: 10px; background: #1e1f21; overflow: hidden; }
+  .theme { font-size: 15px; line-height: 20px; }
+  .v { position: relative; width: 78px; height: 56px; font-size: 44px; line-height: 56px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+  .v > * { position: absolute; inset: 0; }
+
+  /* 1 */
+  .roll .v { overflow: hidden; }
+  .roll .old { animation: up calc(.6s * var(--k)) cubic-bezier(.2,.8,.2,1) both; } .roll .new { animation: from-below calc(.6s * var(--k)) cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes up { to { transform: translateY(-100%); } } @keyframes from-below { from { transform: translateY(100%); } }
+
+  /* 2 */
+  .flap .v { perspective: 260px; }
+  .flap .v > * { background: #3a3c40; border-radius: 7px; backface-visibility: hidden; }
+  .flap .top { clip-path: inset(0 0 50% 0); } .flap .bottom { clip-path: inset(50% 0 0 0); }
+  .flap .fall { animation: fall calc(.26s * var(--k)) ease-in both; } .flap .land { animation: land calc(.3s * var(--k)) calc(.26s * var(--k)) cubic-bezier(.3,1.6,.6,1) both; }
+  .flap .v::after { content: ""; position: absolute; z-index: 5; inset: calc(50% - 1px) 0 auto; height: 2px; background: #1e1f21; }
+  @keyframes fall { to { transform: rotateX(-90deg); } } @keyframes land { from { transform: rotateX(90deg); } }
+
+  /* 3 */
+  .turn .v { perspective: 320px; } .turn .v > * { background: #3a3c40; border-radius: 9px; backface-visibility: hidden; }
+  .turn .old { animation: away calc(.6s * var(--k)) ease-in-out both; } .turn .new { animation: here calc(.6s * var(--k)) ease-in-out both; }
+  @keyframes away { to { transform: rotateY(-180deg); } } @keyframes here { from { transform: rotateY(180deg); } }
+
+  /* 4 */
+  .slide .v { overflow: hidden; width: 110px; }
+  .slide .old { animation: left calc(.45s * var(--k)) cubic-bezier(.3,.7,.2,1) both; } .slide .new { animation: right calc(.45s * var(--k)) cubic-bezier(.3,.7,.2,1) both; }
+  @keyframes left { to { transform: translateX(-100%); opacity: 0; } } @keyframes right { from { transform: translateX(100%); opacity: 0; } }
+
+  /* 5 */
+  .stamp .old { animation: fade calc(.15s * var(--k)) both; } .stamp .new { animation: stamp calc(.5s * var(--k)) cubic-bezier(.2,1.5,.4,1) both; }
+  @keyframes fade { to { opacity: 0; } } @keyframes stamp { from { transform: scale(2.1); opacity: 0; } 45% { opacity: 1; } }
+
+  /* 6 */
+  .tape .v { width: 270px; } .tape .row { display: grid; grid-template-columns: repeat(5, 54px); }
+  .tape .row b { font-weight: 500; font-size: 22px; color: #77766f; transition: color calc(.4s * var(--k)), font-size calc(.4s * var(--k)); } .tape .row b.now { font-size: 34px; font-weight: 600; color: #1e1f21; }
+  .tape .mark { width: 54px; height: 46px; top: 5px; bottom: auto; right: auto; border-radius: 9px; background: #e6e3da; transition: transform calc(.5s * var(--k)) cubic-bezier(.3,1.25,.5,1); }
+</style>
+</head>
+<body>
+<h1>Как меняется номинал: 6 вариантов</h1>
+<div class="bar"><button id="slow" aria-pressed="false">Медленно</button><button id="stop" aria-pressed="false">Пауза</button></div>
+<div class="grid" id="grid"></div>
+<script>
+const LIST = [
+  ['roll', '1. Прокрутка', 'Сейчас так. Как счёт: старое уходит вверх, новое приходит снизу.'],
+  ['flap', '2. Табло', 'Перекидная табличка, как на вокзале. Виднее всего, что число сменилось.'],
+  ['turn', '3. Карточка', 'Переворачивается, как карточка с вопросом.'],
+  ['slide', '4. Сдвиг', 'Новое приезжает справа, со стороны стрелки «дальше».'],
+  ['stamp', '5. Штамп', 'Новое появляется крупно и встаёт на место.'],
+  ['tape', '6. Лента', 'Видны все пять номиналов, метка переезжает. Понятно и где мы в теме.'],
+];
+const VALUES = [10, 20, 30, 40, 50];
+document.querySelector('#grid').innerHTML = LIST.map(([k, name, about]) => `<section class="card ${k}"><h2>${name}</h2><p>${about}</p><div class="stage"><div class="theme"></div><div class="v"></div></div></section>`).join('');
+let q = 0, paused = false, timer;
+const box = (k) => document.querySelector(`.${k} .v`);
+box('tape').innerHTML = `<span class="mark"></span><div class="row">${VALUES.map((v) => `<b>${v}</b>`).join('')}</div>`;
+function show(was, now) {
+  const a = VALUES[was % 5], b = VALUES[now % 5];
+  document.querySelectorAll('.theme').forEach((x) => { x.textContent = `Тема ${Math.floor(now / 5) + 1}`; });
+  for (const k of ['roll', 'turn', 'slide', 'stamp']) box(k).innerHTML = was === now ? `<span>${b}</span>` : `<span class="old">${a}</span><span class="new">${b}</span>`;
+  box('flap').innerHTML = was === now ? `<span>${b}</span>` : `<span class="top">${b}</span><span class="bottom">${a}</span><span class="top fall">${a}</span><span class="bottom land">${b}</span>`;
+  box('tape').querySelector('.mark').style.transform = `translateX(${now % 5 * 54}px)`;
+  box('tape').querySelectorAll('b').forEach((x, i) => x.classList.toggle('now', i === now % 5));
+}
+function next() { const was = q; q = (q + 1) % 30; show(was, q); }
+function run() { clearInterval(timer); if (!paused) timer = setInterval(next, slow.ariaPressed === 'true' ? 4200 : 2000); }
+const slow = document.querySelector('#slow'), stop_ = document.querySelector('#stop');
+slow.onclick = () => { const on = slow.ariaPressed !== 'true'; slow.ariaPressed = on; document.documentElement.style.setProperty('--k', on ? 4 : 1); run(); };
+stop_.onclick = () => { paused = !paused; stop_.ariaPressed = paused; run(); };
+show(0, 0);
+run();
+if (location.hash === '#mid') { next(); document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 200; }); clearInterval(timer); }
+</script>
+</body>
+</html>

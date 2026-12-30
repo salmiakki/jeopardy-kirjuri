@@ -1,0 +1,13 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Фон верхней панели</title>
+<style>body{margin:0;padding:20px;background:#17181a;color:#e6e3da;font:16px/1.4 "Golos Text",system-ui,sans-serif}h1{font-size:21px;margin:0 0 12px}.bar{display:flex;gap:8px;margin-bottom:16px}
+.bar button{font:inherit;color:inherit;padding:6px 14px;border:1px solid #55585e;border-radius:8px;background:#3a3c40;cursor:pointer}.bar button[aria-pressed=true]{background:#dfe3da;color:#0d0e0d}
+h2{font-size:15px;font-weight:600;margin:14px 0 5px}iframe{display:block;width:100%;max-width:1440px;height:206px;border:0;border-radius:8px}</style></head><body>
+<h1>Фон верхней панели</h1><div class="bar"></div><div id="list"></div>
+<script>
+const V=[['v0','0. Сейчас: общий фон'],['v1','1. Без фона'],['v2','2. Только вокруг ленты'],['v3','3. Только справа'],['v4','4. Два отдельных'],['v5','5. Два отдельных, по сетке кнопок: левый ровно над START']];
+const K=[['name','Кто-то нажал'],['clock','Отсчёт'],['out','Время вышло'],['idle','Ждём']];
+list.innerHTML=V.map(([v,t])=>`<h2>${t}</h2><iframe src="app.html?sim#${v}"></iframe>`).join('');
+const bar=document.querySelector('.bar');bar.innerHTML=K.map(([k,t],i)=>`<button data-k="${k}" aria-pressed="${!i}">${t}</button>`).join('');
+bar.onclick=(e)=>{const k=e.target.dataset.k;if(!k)return;for(const b of bar.children)b.ariaPressed=b.dataset.k===k;for(const f of document.querySelectorAll('iframe'))f.contentWindow.postMessage(k,'*')};
+const first=location.hash.slice(1);if(first)setTimeout(()=>bar.querySelector(`[data-k=${first}]`).click(),700);
+</script></body></html>

@@ -1,0 +1,22 @@
+/* Scoreboard: made to be read from the other end of the room. A press colours the whole screen, like the lamp. */
+:root { --bg: #000; --panel: #000; --raised: #1f1f1f; --line: #383838; --text: #fff; --muted: #b0b0b0; --ok: #fff; --no: #fff; --wait: #fff;
+  --r: 0px; --big: "Sofia Sans Extra Condensed", "Arial Narrow", Impact, sans-serif; }
+body { font-family: "Sofia Sans", "Segoe UI", system-ui, sans-serif; transition: background .12s; }
+body:has(.floor.p[style*="--p1"]) { --bg: #b52f12; } body:has(.floor.p[style*="--p2"]) { --bg: #0f62b0; } body:has(.floor.p[style*="--p3"]) { --bg: #fde047; } body:has(.floor.p[style*="--p4"]) { --bg: #6d1a92; }
+body:has(.floor.p[style*="--p3"]) { --text: #000; --muted: #333; --ok: #000; --no: #000; }
+body:has(.floor.p) { --line: color-mix(in srgb, var(--text) 32%, transparent); --panel: transparent; --raised: color-mix(in srgb, var(--text) 14%, transparent); --muted: color-mix(in srgb, var(--text) 82%, transparent); }
+main { max-width: none; padding: 8px 32px 24px; } .top { background: none; padding: 4px 32px; opacity: .85; } .top nav button[aria-current] { background: none; font-weight: 600; }
+.links button::before { border-radius: 0; } .sim { border: 0; padding: 0; margin-bottom: 4px; } .say { display: none; }
+#fhead { margin: 0; min-height: 40px; } h1 { font: 700 30px/1 var(--big); } #fhead .quiet { border: 0; padding: 6px 10px; font-size: 15px; } kbd { border: 0; padding: 0; opacity: .65; }
+.floor, .floor.p, .floor.running { background: none; color: var(--text); padding: 0; min-height: 190px; box-shadow: none; border-radius: 0; gap: 28px; }
+.what .who { font: 900 clamp(90px, 11.5vw, 170px)/.86 var(--big); letter-spacing: -.01em; white-space: nowrap; } .floor:not(.p):not(.running) .who { color: #6e6e6e; font-weight: 700; } .what .note { font-size: 18px; margin-top: 6px; }
+.where { order: 2; } .where span { width: auto; min-width: 130px; font-size: 17px; } .where b { font: 900 clamp(90px, 11.5vw, 170px)/.8 var(--big); } .where button { background: none; font-size: 20px; }
+.answers { gap: 6px; margin: 8px 0 14px; } .answers button { height: 84px; border: 0; border-radius: 0; background: var(--raised); color: var(--text); } .answers b { font: 700 40px/1 var(--big); } .answers .maybe b { font-size: 25px; }
+.answers .chosen, .answers .prev.chosen, .answers .next.chosen { background: var(--text); color: var(--bg); box-shadow: none; }
+.seats { gap: 6px; margin: 0 0 14px; } .seat, .seat.on { border: 0; border-radius: 0; background: var(--pc); color: var(--pt); padding: 8px 16px; box-shadow: none; }
+.seat :is(.p, small, .plus, .minus) { color: inherit; } .seat .p { display: none; } .seat .n { font: 700 28px/1 var(--big); } .seat .s { font: 900 74px/.8 var(--big); }
+body:has(.floor.p) .seat:not(.on) { background: rgb(0 0 0 / .32); color: #fff; } body:has(.floor.p) .seat.on { background: var(--text); color: var(--bg); }
+.protocol { border-radius: 0; } .protocol .name { border-left-width: 10px; font: 700 21px/1 var(--big); } .protocol .part { background: none; } .protocol .total { font: 900 30px/1 var(--big); } .protocol .vals .total { font: 400 14px "Sofia Sans", sans-serif; }
+body:has(.floor.p) .protocol .name { border-left-color: transparent; } .c { height: 36px; }
+.c.ok, .c.ok:hover:not(:disabled) { background: var(--text); color: var(--bg); } .c.no, .c.no:hover:not(:disabled) { background: none; color: var(--text); } .c.open, .c.maybe { background: none; color: var(--text); box-shadow: inset 0 0 0 3px var(--text); }
+.stats, .log { border-radius: 0; padding-inline: 0; }

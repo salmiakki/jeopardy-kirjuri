@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kirjuri (прототип)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="look.css">
+</head>
+<body>
+<div id="emulator" hidden>
+  <aside class="emu" aria-label="Эмулятор"><b class="emu-name">Эмулятор</b><section class="sim" id="sim"></section><a href="./">К настоящей игре</a></aside>
+  <div class="border"><span>Приложение начинается здесь</span></div>
+</div>
+<header class="top">
+  <span class="brand">Kirjuri <b class="proto">прототип</b></span>
+  <div id="fhead"></div>
+  <div class="links" id="links"></div>
+</header>
+<main id="main"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<dialog id="dlg-link">
+  <form method="dialog">
+    <h2>Подключения</h2>
+    <fieldset><legend>База с кнопками</legend>
+      <p class="hint">Подключите базу по USB и выберите её в окне браузера. Работает в Chrome и Edge на Windows и macOS, в Safari не получится.</p>
+      <div class="row"><button type="button" class="primary" data-act="base-connect" id="base-btn"></button>
+        <button type="button" class="quiet" data-act="base-log">Скачать лог базы</button></div>
+      <p class="hint">🔧 Ждут новой прошивки базы:</p>
+      <ul class="hint"><li>отставание следующих нажатий в мс</li><li>START и сброс отсчёта из приложения, если прошивка старая. До этого только с пульта</li></ul>
+    </fieldset>
+    <fieldset id="sheet-part"><legend>Таблица Google</legend>
+      <p class="hint" id="sheet-note"></p>
+      <button type="button" class="primary" data-act="sheet-choose" id="sheet-btn">Войти и выбрать таблицу</button>
+      <label id="tab-label" hidden>Вкладка <select id="sheet-tab"></select></label>
+    </fieldset>
+    <menu><button class="quiet">Готово</button></menu>
+  </form>
+</dialog>
+
+<dialog id="dlg-write">
+  <form method="dialog">
+    <h2 id="write-title"></h2>
+    <div id="write-body"></div>
+    <menu><button value="cancel" class="quiet">Отмена</button><button value="ok" class="primary">Записать</button></menu>
+  </form>
+</dialog>
+<script src="questions.js"></script>
+<script src="sim.js"></script>
+<script src="app.js"></script>
+<script type="module" src="base.js"></script>
+<script type="module" src="sheet.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Автоматические переходы</title>
+<style>
+body { margin: 0; padding: 24px; background: #17181a; color: #e8e6dc; font: 16px/1.4 "Golos Text", system-ui, sans-serif; }
+h1 { font-size: 22px; margin: 0 0 14px; } h2 { font-size: 16px; margin: 22px 0 2px; } p { margin: 0 0 8px; color: #a3a198; font-size: 14px; }
+button { font: inherit; color: inherit; background: #3a3b40; border: 1px solid #55565c; border-radius: 8px; padding: 7px 14px; margin-right: 8px; cursor: pointer; }
+button[aria-pressed=true] { background: #e8e6dc; color: #17181a; }
+iframe { display: block; width: 1240px; height: 138px; border: 0; border-radius: 10px; pointer-events: none; } iframe.narrow { width: 700px; height: 190px; }
+</style>
+<h1>Автоматические переходы: как сейчас в приложении</h1>
+<button id="slow" aria-pressed="false">Медленно</button><button id="again">Ещё раз</button>
+<div id="list"></div>
+<script>
+const CASES = [
+  ['1. Время вышло', 'Ноль дрожит, через секунду метка переезжает и появляется текст. Переезд повторяется каждые 2,4 с.', '1,time'],
+  ['2. Время вышло на последнем вопросе темы', 'То же, но уезжает весь ряд и меняется название темы.', '4,time'],
+  ['3. Верный ответ', 'Без нуля: метка переезжает сразу, рядом «Следующий вопрос». Переезд тоже повторяется.', '1,right'],
+  ['4. Верный ответ на последнем вопросе темы', 'Ряд и название темы сразу, рядом «Новая тема».', '4,right'],
+  ['5. Узкое окно, время вышло', 'Ленты нет, сдвигается сам номинал.', '1,time', 'narrow'],
+];
+const slow = document.querySelector('#slow');
+function show() {
+  const s = slow.getAttribute('aria-pressed') === 'true' ? ',slow' : '';
+  document.querySelector('#list').innerHTML = CASES.map(([name, about, scene, cls = '']) => `<h2>${name}</h2><p>${about}</p><iframe class="${cls}" src="frame.html?sim&${Date.now()}#${scene}${s}"></iframe>`).join('');
+}
+slow.onclick = () => { slow.setAttribute('aria-pressed', slow.getAttribute('aria-pressed') !== 'true'); show(); };
+document.querySelector('#again').onclick = show;
+show();
+</script></html>

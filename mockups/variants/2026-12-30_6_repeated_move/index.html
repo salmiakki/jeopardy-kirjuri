@@ -1,0 +1,93 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Переход номинала: варианты</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap">
+<style>
+body { margin: 0; padding: 24px; background: #17181a; color: #e8e6dc; font: 16px/1.4 "Golos Text", system-ui, sans-serif; }
+h1 { font-size: 22px; margin: 0 0 6px; } h2 { font-size: 16px; margin: 20px 0 1px; } p { margin: 0 0 8px; color: #a3a198; font-size: 14px; }
+.tools { margin-top: 12px; } .tools button { font: inherit; color: inherit; background: #3a3b40; border: 1px solid #55565c; border-radius: 8px; padding: 7px 14px; margin-right: 8px; cursor: pointer; }
+.tools button[aria-pressed=true] { background: #e8e6dc; color: #17181a; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 1320px; }
+.card { display: flex; align-items: center; gap: 22px; background: #1e1f21; border-radius: 10px; padding: 10px 14px; overflow: hidden; }
+.panel { background: #27282c; border-radius: 10px; padding: 6px 14px 9px; flex: none; }
+.theme { position: relative; height: 20px; font-size: 14px; color: #d5d3c9; } .theme span { position: absolute; left: 0; }
+.row { display: flex; align-items: center; gap: 10px; }
+.arrow { width: 36px; height: 32px; border-radius: 7px; background: linear-gradient(#4a4b51, #3a3b40); box-shadow: 0 2px 0 #111; display: grid; place-items: center; }
+.tape { --w: 42px; position: relative; width: calc(5 * var(--w)); height: 34px; overflow: hidden; }
+.set { position: absolute; inset: 0; } .set u { position: absolute; top: 0; width: var(--w); line-height: 34px; text-align: center; text-decoration: none; font-weight: 600; color: #8d8b83; z-index: 2; }
+.set u.on { color: #17181a; font-weight: 700; font-size: 20px; }
+.mark, .ghost { position: absolute; top: 1px; height: 32px; width: var(--w); border-radius: 7px; background: #e8e6dc; z-index: 1; }
+.ghost { opacity: 0; z-index: 0; }
+.text { font-size: 18px; line-height: 1.3; font-weight: 500; color: #a3a198; }
+.open .tape { overflow: clip; overflow-clip-margin: 10px; }
+</style>
+<h1>Переход номинала: сейчас и 5 вариантов</h1>
+<p>Первый переезд везде одинаковый. Отличается то, что повторяется каждые 2,4 с до START или нажатия. Слева следующий вопрос, справа новая тема: в вариантах 1–5 при повторе вспыхивает ещё и её название.</p>
+<div class="tools"><button id="slow" aria-pressed="false">Медленно</button><button id="again">Ещё раз</button></div>
+<div id="list"></div>
+<script>
+const VARIANTS = [
+  ['now', '0. Сейчас', 'Метка гаснет, появляется на старом номинале и снова переезжает. На полсекунды подсвечен старый номинал.'],
+  ['ghost', '1. Тень', 'Метка стоит на новом номинале. От старого к ней переезжает полупрозрачная тень. При новой теме старого номинала рядом нет, вспыхивает только название.'],
+  ['trail', '2. След', 'Метка стоит. От старого номинала к ней тянется светлый след и втягивается направо. При новой теме так же, только название.'],
+  ['nudge', '3. Толчок', 'Метка и число два раза коротко подаются направо.'],
+  ['arrow', '4. Кнопка вправо', 'На ленте ничего не движется, загорается кнопка вправо.'],
+  ['pulse', '5. Пульс', 'От метки расходится рамка. Заметно, но направления не видно.'],
+];
+const W = 42, FIRST = 900, EVERY = 2400, ALL = 10500, VALUES = [10, 20, 30, 40, 50];
+const slow = document.querySelector('#slow'), at = new URLSearchParams(location.search).get('t');
+let all = [], timer;
+const row = (on, cls) => `<div class="set ${cls}"><div class="mark" style="left:${on * W}px"></div>${VALUES.map((v, i) => `<u class="${i === on ? 'on' : ''}" style="left:${i * W}px">${v}</u>`).join('')}</div>`;
+const card = (kind, turn) => `<div class="card ${kind === 'pulse' ? 'open' : ''}" data-kind="${kind}" ${turn ? 'data-turn' : ''}><div class="panel"><div class="theme">${turn ? '<span class="was">Тема 1</span><span class="is">Тема 2</span>' : '<span class="is">Тема 1</span>'}</div><div class="row"><div class="arrow">‹</div><div class="tape">${turn ? row(4, 'old') : ''}${row(turn ? 0 : 2, 'new')}<div class="ghost"></div></div><div class="arrow right">›</div></div></div><div class="text">${turn ? 'За 50 время вышло.<br>Новая тема' : 'За 20 время вышло.<br>Следующий…'}</div></div>`;
+function add(el, frames, delay, duration, easing = 'linear', fill = 'none') { all.push(el.animate(frames, { delay, duration, easing, fill })); }
+const RUN = 'cubic-bezier(.3,1.25,.5,1)', OUT = 'cubic-bezier(.3,.7,.3,1)';
+const ON = { color: '#17181a', fontWeight: 700, fontSize: '20px' }, OFF = { color: '#8d8b83', fontWeight: 600, fontSize: '16px' };
+function play(c) {
+  const { kind } = c.dataset, turn = 'turn' in c.dataset, $ = (s) => c.querySelector(s);
+  const set = $('.new'), mark = set.querySelector('.mark'), us = set.querySelectorAll('u'), is = $('.theme .is'), was = $('.theme .was'), ghost = $('.ghost'), x = (px) => `translateX(${px}px)`;
+  const lit = { boxShadow: '0 0 0 3px #f0f3ea', filter: 'brightness(1.45)' };
+  // a whole row leaves to the left, as in the app now
+  const rows = (t) => {
+    const d = 550;
+    add($('.old'), [{ opacity: 1 }, { opacity: 1 }], t, d); add($('.old'), [{ transform: x(0) }, { transform: x(-5 * W) }], t, d, OUT, 'forwards'); add($('.old'), [{ opacity: 0 }, { opacity: 0 }], t + d, 1, 'linear', 'forwards'); add(set, [{ transform: x(5 * W) }, { transform: x(0) }], t, d, OUT);
+    add(was, [{ transform: x(0), opacity: 1 }, { transform: x(-14), opacity: 0 }], t, d, OUT, 'forwards'); add(is, [{ transform: x(14), opacity: 0 }, { transform: x(0), opacity: 1 }], t, d, OUT);
+  };
+  // before the first move
+  add($('.text'), [{ opacity: 0 }, { opacity: 0 }], 0, FIRST);
+  if (turn) {
+    add(set, [{ transform: x(5 * W) }, { transform: x(5 * W) }], 0, FIRST); add(is, [{ opacity: 0 }, { opacity: 0 }], 0, FIRST);
+    rows(FIRST);
+  } else {
+    add(mark, [{ transform: x(-W) }, { transform: x(-W) }], 0, FIRST); add(us[1], [ON, ON], 0, FIRST); add(us[2], [OFF, OFF], 0, FIRST);
+    add(mark, [{ transform: x(-W) }, { transform: x(0) }], FIRST, 500, RUN); add(us[1], [ON, OFF], FIRST, 350); add(us[2], [OFF, ON], FIRST, 350);
+  }
+  add($('.right'), [lit, { ...lit, offset: 0.5 }, {}], FIRST, 900, 'ease-out');
+  for (let t = FIRST + EVERY; t < ALL - 1000; t += EVERY) {
+    if (kind === 'now') {
+      if (turn) rows(t);
+      else {
+        add(mark, [{ transform: x(0), opacity: 1 }, { transform: x(0), opacity: 0, offset: 0.18 }, { transform: x(-W), opacity: 0, offset: 0.19 }, { transform: x(-W), opacity: 1, offset: 0.37 }, { transform: x(-W), opacity: 1, offset: 0.55, easing: RUN }, { transform: x(0), opacity: 1 }], t, 1100);
+        add(us[2], [ON, { ...OFF, offset: 0.18 }, { ...OFF, offset: 0.6 }, ON], t, 1100); add(us[1], [OFF, { ...OFF, offset: 0.19 }, { ...ON, offset: 0.37 }, { ...ON, offset: 0.55 }, OFF], t, 1100);
+      }
+      continue;
+    }
+    // with a new theme the old value is beyond the left edge of the strip
+    const to = turn ? 0 : 2 * W, from = to - W;
+    if (turn) add(is, (() => { const no = { color: '#d5d3c9', background: '#e8e6dc00', boxShadow: '-4px 0 #e8e6dc00, 4px 0 #e8e6dc00', borderRadius: '2px' }, yes = { color: '#17181a', background: '#e8e6dc', boxShadow: '-4px 0 #e8e6dc, 4px 0 #e8e6dc', borderRadius: '2px' }; return [no, { ...yes, offset: 0.25 }, { ...yes, offset: 0.55 }, no]; })(), t, 1100);
+    if (kind === 'ghost') add(ghost, [{ transform: x(from), opacity: 0 }, { transform: x(from), opacity: 0.4, offset: 0.25 }, { transform: x(from), opacity: 0.4, offset: 0.4, easing: OUT }, { transform: x(to), opacity: 0.4, offset: 0.95 }, { transform: x(to), opacity: 0 }], t, 1100);
+    if (kind === 'trail') add(ghost, [{ left: `${from}px`, width: `${2 * W}px`, opacity: 0 }, { left: `${from}px`, width: `${2 * W}px`, opacity: 0.45, offset: 0.25 }, { left: `${from}px`, width: `${2 * W}px`, opacity: 0.45, offset: 0.4, easing: OUT }, { left: `${to}px`, width: `${W}px`, opacity: 0.45 }], t, 1000);
+    if (kind === 'nudge') for (const el of [mark, us[turn ? 0 : 2]]) add(el, [{ transform: x(0) }, { transform: x(9), offset: 0.2 }, { transform: x(0), offset: 0.45 }, { transform: x(9), offset: 0.65 }, { transform: x(0) }], t, 800, 'ease-in-out');
+    if (kind === 'arrow') add($('.right'), [{}, { ...lit, offset: 0.25 }, { ...lit, offset: 0.5 }, {}], t, 1100, 'ease-out');
+    if (kind === 'pulse') add(mark, [{ boxShadow: '0 0 0 0 #e8e6dccc' }, { boxShadow: '0 0 0 9px #e8e6dc00' }], t, 1000, 'ease-out');
+  }
+}
+function show() {
+  clearTimeout(timer); all.forEach((a) => a.cancel()); all = [];
+  document.querySelectorAll('.card').forEach(play);
+  const rate = slow.getAttribute('aria-pressed') === 'true' ? 0.4 : 1;
+  all.forEach((a) => { a.playbackRate = rate; if (at !== null) { a.pause(); a.currentTime = +at; } });
+  if (at === null) timer = setTimeout(show, ALL / rate);
+}
+document.querySelector('#list').innerHTML = VARIANTS.map(([kind, name, about]) => `<h2>${name}</h2><p>${about}</p><div class="pair">${card(kind)}${card(kind, true)}</div>`).join('');
+slow.onclick = () => { slow.setAttribute('aria-pressed', slow.getAttribute('aria-pressed') !== 'true'); show(); };
+document.querySelector('#again').onclick = show;
+show();
+</script></html>

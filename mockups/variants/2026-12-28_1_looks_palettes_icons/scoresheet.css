@@ -1,0 +1,34 @@
+/* Scoresheet: the paper record of the fight, at night. Hairlines, no cards.
+   Hue means a player and nothing else; right is a solid mark, wrong is a hollow one. */
+:root { --bg: #151514; --panel: #151514; --raised: #252523; --line: #41403c; --text: #f3f1ea; --muted: #a5a299;
+  --ok: #f3f1ea; --no: #f3f1ea; --wait: #f3f1ea; --p4: #a557cf; --r: 3px; --serif: Literata, Georgia, serif; }
+body { font-family: "Golos Text", "Segoe UI", system-ui, sans-serif; }
+.top { border-bottom: 1px solid var(--line); padding-block: 6px; font-size: 15px; }
+.top nav button[aria-current] { background: none; text-decoration: underline; text-underline-offset: 7px; text-decoration-thickness: 2px; }
+.links button::before { border-radius: 0; height: 3px; width: 14px; vertical-align: middle; }
+h1 { font-family: var(--serif); font-weight: 500; font-size: 30px; }
+kbd { border: 0; padding: 0; opacity: .6; } #fhead .quiet { border: 0; padding-inline: 8px; } #fhead .quiet:hover { text-decoration: underline; }
+.sim { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0 0 10px; }
+.floor { border-radius: 0; min-height: 132px; padding: 10px 0; border-block: 1px solid var(--line); }
+.floor.p { padding-inline: 24px; border-color: transparent; } .floor.running { box-shadow: none; background: var(--text); color: var(--bg); padding-inline: 24px; }
+.what .who { font: 500 58px/1.05 var(--serif); letter-spacing: -.015em; } .floor:not(.p):not(.running) .who { color: var(--muted); }
+.where span { width: 96px; } .where b { font: 700 54px/1 var(--serif); } .where button { background: none; }
+.answers { gap: 0; margin: 0 0 20px; border-bottom: 1px solid var(--line); }
+.answers button { height: 88px; border: 0; border-radius: 0; background: none; color: var(--text); } .answers button + button { border-left: 1px solid var(--line); }
+.answers b { font-weight: 500; font-size: 27px; } .answers .prev, .answers .next { color: var(--muted); }
+.answers .chosen, .answers .prev.chosen, .answers .next.chosen { background: var(--text); color: var(--bg); box-shadow: none; }
+body:has(.c:focus, button:focus-visible) .answers .chosen { background: none; box-shadow: inset 0 0 0 1px var(--text); }
+.seats { gap: 0; margin: 0 0 18px; }
+.seat { background: none; border: 0; border-radius: 0; padding: 4px 18px 6px; align-items: flex-end; } .seat:first-child { padding-left: 0; } .seat + .seat { border-left: 1px solid var(--line); }
+.seat .p { display: none; } .seat .n { color: color-mix(in oklab, var(--pc) 78%, white); font-size: 17px; }
+.seat .s { font: 500 46px/1 var(--serif); } .seat.on { background: none; box-shadow: inset 0 -4px 0 var(--pc); } .seat .lag { align-self: center; }
+.plus, .minus { color: var(--muted); }
+.protocol { border-radius: 0; border-block: 1px solid var(--text); }
+.protocol th, .protocol td { border-top-color: #302f2c; } .protocol .theme, .protocol .first, .protocol .total { border-left: 1px solid var(--line); }
+.protocol .name { border-left: 0; padding-left: 0; color: color-mix(in oklab, var(--pc) 78%, white); font-weight: 500; }
+.protocol .part { background: none; font-family: var(--serif); } .protocol .total { font: 700 21px var(--serif); } .protocol .vals :is(.part, .total) { font: 500 13px "Golos Text", sans-serif; }
+.protocol td.cur { background: #252523; }
+.c.ok, .c.ok:hover:not(:disabled) { background: none; color: var(--text); font-size: 32px; font-weight: 700; }
+.c.no, .c.no:hover:not(:disabled) { background: none; color: var(--muted); font-size: 32px; font-weight: 400; }
+.c.open, .c.maybe { box-shadow: inset 0 0 0 2px var(--text); background: none; color: var(--text); }
+.stats, .log { border-radius: 0; padding-inline: 0; border-top: 1px solid var(--line); } .ev, .stats .name { border-left-width: 3px; }

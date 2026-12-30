@@ -1,0 +1,359 @@
+/* Quiet: soft colours, buttons with a body, hotkeys drawn as keys of a keyboard.
+   Flat = information, raised = can be pressed. Hue means a player and nothing else. */
+:root { --bg: #1e1f21; --panel: #1e1f21; --raised: #37393d; --line: #35373b; --text: #dedcd6; --muted: #9d9c97;
+  --ok: #dedcd6; --no: #dedcd6; --wait: #dedcd6; --r: 7px;
+  --p1: #c47763; --p2: #7ba1c2; --p3: #d2c07e; --p4: #a88bb8;
+  --edge: #131416; --btn: linear-gradient(#404246, #35373b); --main: linear-gradient(#d9d6cd, #c6c3b9); }
+body { font-family: "Golos Text", "Segoe UI", system-ui, sans-serif; }
+h1 { font-weight: 600; font-size: 24px; }
+
+/* Buttons */
+main .quiet, .top .quiet, dialog .quiet, main .primary, dialog .primary, .tools button, .where button, .answers button, .doubt button, .people form button, .floor .idle button, .shift button, .stepper button, .set button, .swap button {
+  background: var(--btn); color: var(--text); border: 1px solid var(--edge); border-radius: var(--r);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .13), 0 2px 0 var(--edge), 0 3px 5px rgb(0 0 0 / .25); }
+.primary, .answers .chosen, .answers .prev.chosen, .answers .next.chosen { background: var(--main); color: #1e1f21; box-shadow: inset 0 1px 0 rgb(255 255 255 / .6), 0 2px 0 var(--edge), 0 3px 5px rgb(0 0 0 / .25); }
+button:hover:not(:disabled) { filter: brightness(1.08); }
+:is(.quiet, .primary, .tools button, .where button, .answers button, .doubt button):active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 1px 3px rgb(0 0 0 / .4); }
+.answers { gap: 12px; margin: 14px 0 20px; } .answers button { height: 88px; border-radius: 9px; gap: 8px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .13), 0 4px 0 var(--edge), 0 6px 9px rgb(0 0 0 / .28); }
+.answers .chosen, .answers .prev.chosen, .answers .next.chosen { box-shadow: inset 0 1px 0 rgb(255 255 255 / .6), 0 4px 0 var(--edge), 0 6px 9px rgb(0 0 0 / .28); }
+.answers b { font-size: 24px; font-weight: 600; } .answers :is(.prev, .next) b { font-size: 21px; } .answers button span { gap: 6px; }
+body:has(.c:focus, button:focus-visible) .answers .chosen { background: var(--btn); color: var(--text); box-shadow: inset 0 1px 0 rgb(255 255 255 / .13), 0 4px 0 var(--edge); }
+button:disabled { opacity: .45; }
+
+/* Hotkeys: a light key with a thick lower edge, never part of the words beside it */
+kbd { display: inline-grid; place-items: center; min-width: 22px; height: 21px; padding: 0 6px; margin-left: 5px; border: 1px solid #0c0d0e; border-bottom-width: 3px; border-radius: 4px; opacity: 1;
+  background: #17181a; color: #d4d2cb; font: 500 12px/1 ui-monospace, "SF Mono", Consolas, monospace; vertical-align: 1px; }
+.answers kbd { margin: 0; min-width: 25px; height: 24px; font-size: 13px; }
+.primary kbd, .answers .chosen kbd { background: #f4f2ec; color: #2a2b2d; border-color: #85837b; }
+body:has(.c:focus, button:focus-visible) .answers .chosen kbd { background: #17181a; color: #d4d2cb; border-color: #0c0d0e; }
+
+/* Information is flat */
+.top { border-bottom: 1px solid var(--line); padding-block: 8px; font-size: 15px; } .links button::before { background: var(--muted); }
+.floor { border-radius: 9px; min-height: 104px; background: #26282b; } .floor.running { background: #303236; box-shadow: inset 0 0 0 2px var(--muted); }
+.floor.p { background: color-mix(in oklab, var(--pc) 24%, #1e1f21); color: var(--text); }
+.what .who { font-size: 40px; font-weight: 600; } .floor.p .who { color: color-mix(in oklab, var(--pc) 72%, #fff); } .floor:not(.p):not(.running) .who { font-weight: 500; color: var(--muted); }
+.where b { font-size: 38px; font-weight: 600; }
+/* the theme above, the value and its keys on one line, in every window */
+.where span { width: auto; min-width: 82px; } .where b { display: inline; } .where b::before { content: "\A"; white-space: pre; }
+.seats { gap: 12px; margin-bottom: 18px; } .seat { background: none; border: 0; border-bottom: 3px solid color-mix(in oklab, var(--pc) 45%, #1e1f21); border-radius: 0; padding: 4px 4px 8px; }
+.seat.on { background: none; box-shadow: none; border-color: var(--pc); } .seat .n { color: var(--pc); font-weight: 600; font-size: 17px; } .seat .s { font-size: 32px; font-weight: 600; }
+.plus, .minus { color: var(--muted); }
+.protocol { border-radius: 0; border-block: 1px solid var(--line); } .protocol .name { border-left: 0; padding-left: 4px; color: var(--pc); font-weight: 500; }
+.protocol .theme, .protocol .first, .protocol .total { border-left: 1px solid #46484d; } .protocol .part { background: none; } .protocol .total { font-weight: 600; }
+.protocol .vals .cur button { background: #55585e; color: #fff; } .protocol td.cur { background: #292b2e; }
+.c.ok, .c.ok:hover:not(:disabled) { background: #4b4e54; color: #f0eee8; } .c.no, .c.no:hover:not(:disabled) { background: none; color: #b5b3ac; font-weight: 500; }
+.c.open, .c.maybe { background: none; color: var(--text); box-shadow: inset 0 0 0 2px #8e8d87; }
+.stats, .log { border-radius: 0; padding-inline: 0; border-top: 1px solid var(--line); } .ev, .stats .name { border-left-width: 3px; }
+
+/* The emulator is not part of the app: another ground, another typeface, plain controls, and a line under it. */
+.emu { position: relative; z-index: 2; display: flex; align-items: flex-start; gap: 18px; min-height: 58px; padding: 9px 24px; color: #a9b0a4; font: 13px/1.4 ui-monospace, "SF Mono", Consolas, monospace;
+  background: repeating-linear-gradient(135deg, #0d0e0d 0 9px, #121412 9px 18px); }
+.emu-name { padding-top: 8px; color: #dfe3da; }
+.emu .sim { flex: 1; border: 0; border-radius: 0; padding: 0; margin: 0; } .emu .controls { gap: 14px; flex-wrap: nowrap; }
+.emu button, .emu .primary { font: inherit; background: #0d0e0d; color: #dfe3da; border: 1px solid #5d6459; border-radius: 0; padding: 7px 11px; box-shadow: none; white-space: nowrap; }
+.emu button[aria-pressed=true] { background: #dfe3da; color: #0d0e0d; } .emu kbd { background: none; color: inherit; border: 0; padding: 0; min-width: 0; }
+.emu .report { border-color: #5d6459; color: #dfe3da; } .emu .report .hint { font-size: 13px; color: inherit; }
+.border { display: flex; align-items: center; gap: 12px; height: 26px; padding: 0 24px; background: #dfe3da; color: #0d0e0d; font: 600 13px/1 ui-monospace, "SF Mono", Consolas, monospace; } .border::before { content: "↓"; }
+
+/* Room for all four hints; the width is the same whether it is chosen or not, so nothing jumps. */
+.answers { grid-template-columns: 1fr 1fr 1fr 206px; } .answers .empty { border-radius: 9px; background: #232426; } .answers button span { flex-wrap: nowrap; }
+.where { border-radius: 8px; padding: 4px; } .where span kbd { margin: 0 0 0 5px; vertical-align: 6px; } .where.picking { box-shadow: 0 0 0 2px var(--text); } .where.picking button { visibility: visible; }
+
+/* The chosen button is lighter, not glaring: it moves around all evening. */
+.answers .chosen, .answers .prev.chosen, .answers .next.chosen { background: linear-gradient(#6b6e74, #5d6066); color: #fff; }
+.answers .chosen kbd { background: #2a2b2e; color: #f0eee8; border-color: #17181a; }
+.answers button { transition: background-color .12s, color .12s; } .floor { transition: background-color .15s; }
+
+/* What a button does: shown when the mouse stays on it, or when it is reached with the arrows */
+[data-tip] { position: relative; }
+[data-tip]::after { content: attr(data-tip); position: absolute; z-index: 5; top: calc(100% + 10px); right: 0; width: max-content; max-width: 300px; padding: 9px 12px; border-radius: 6px; background: #e6e3da; color: #1e1f21;
+  font: 400 14px/1.4 "Golos Text", "Segoe UI", system-ui, sans-serif; text-align: left; white-space: normal; box-shadow: 0 6px 18px rgb(0 0 0 / .45); opacity: 0; visibility: hidden; pointer-events: none; }
+[data-tip]:hover::after, #fhead [data-tip]:focus-visible::after { opacity: 1; visibility: visible; transition: opacity .1s .45s, visibility 0s .45s; }
+button[data-tip]:disabled { opacity: 1; color: #74736e; } button[data-tip]:disabled kbd { opacity: .45; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+
+/* ---- Results ---- */
+.grid { --good: #3b82e0; --bad: #dc4a44; font-size: 15px; background: #232426; }
+.grid th, .grid td { border: 1px solid #3b3d42; padding: 7px 6px; text-align: center; font-weight: 500; white-space: nowrap; }
+.grid thead th { background: #1e1f21; color: var(--muted); font-size: 13px; padding: 5px 6px; } .grid tr > th:first-child { text-align: left; padding-inline: 10px 14px; }
+.grid .group { border-left: 2px solid #64676e; } .grid .groups th.good { color: #8fb8e8; } .grid .groups th.bad { color: #ee958d; }
+.grid .sum { font-weight: 600; font-size: 17px; color: #fff; }
+.grid td[style*="--k"] { color: #fff; } .grid td.good[style] { background: color-mix(in oklab, var(--good) var(--k), #232426); } .grid td.bad[style] { background: color-mix(in oklab, var(--bad) var(--k), #232426); }
+.grid .seat-cell { background: color-mix(in oklab, var(--pc) 26%, #232426); } .grid .won { background: color-mix(in oklab, var(--pc) 62%, #232426); color: #fff; font-weight: 700; }
+.grid .seat-name { background: color-mix(in oklab, var(--pc) 32%, #232426); color: #fff; }
+.by { display: flex; align-items: baseline; gap: 18px; margin: 32px 0 14px; } .by i { display: inline-block; width: 11px; height: 11px; margin: 0 6px 0 10px; } .by i.good { background: var(--good); } .by i.bad { background: var(--bad); }
+.fights { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 22px 20px; } .fights section { min-width: 0; } .fights h3 { font-size: 16px; font-weight: 600; margin-bottom: 7px; }
+.mini { table-layout: fixed; font-size: 14px; } .mini th, .mini td { padding: 6px 2px; } .mini thead th { font-size: 12px; padding: 5px 0; } .mini tr > th:first-child { width: 32%; padding-inline: 8px 4px; white-space: normal; line-height: 1.15; overflow-wrap: anywhere; } .mini tr > th:nth-child(2) { width: 13%; } .mini tr > th:nth-child(3) { width: 14%; }
+.mini .sum { font-size: 15px; } .mini td.both { padding: 0; height: 34px; } .mini .both div { display: flex; height: 34px; } .mini .both i { flex: 1; display: grid; place-items: center; font-style: normal; color: #fff; }
+.mini .good[style] { background: color-mix(in oklab, var(--good) var(--k), #232426); } .mini .bad[style] { background: color-mix(in oklab, var(--bad) var(--k), #232426); }
+[role=switch][aria-checked=true] { background: #7d8087; } .people li.gone span, .people li.gone b { color: #77766f; }
+.people { padding-left: 0; } .next { padding-inline: 0; } .pick { background: #26282b; border-top-width: 3px; }
+.what .who:empty { display: none; }
+
+/* ---- Icons and the colours of the main buttons: teal and orange mean right and wrong everywhere ---- */
+:root { --good: #3b82e0; --bad: #dc4a44; }
+.icon { width: 1.05em; height: 1.05em; flex: none; vertical-align: -.17em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.answers b { display: inline-flex; align-items: center; gap: 10px; } #fhead .icon, .doubt .icon { margin-right: 8px; } .where .icon { display: block; width: 18px; height: 18px; }
+.answers button { --tone: #5b5e64; background: linear-gradient(color-mix(in oklab, var(--tone) 46%, #303236), color-mix(in oklab, var(--tone) 34%, #2b2d30)); color: #eceae4; }
+.answers :is(.ok, .start) { --tone: var(--good); } .answers .no { --tone: var(--bad); } .answers .maybe { --tone: #b0605c; } .answers :is(.prev, .next) { color: #cfcdc6; }
+.answers .chosen, .answers .prev.chosen, .answers .next.chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 92%, #fff), color-mix(in oklab, var(--tone) 92%, #000)); color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 0 0 2px #1e1f21, 0 0 0 4px #dedcd6, 0 6px 9px rgb(0 0 0 / .28); }
+body:has(.c:focus, button:focus-visible) .answers .chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 46%, #303236), color-mix(in oklab, var(--tone) 34%, #2b2d30)); }
+.c.ok, .c.ok:hover:not(:disabled) { background: color-mix(in oklab, var(--good) 62%, #232426); color: #fff; } .c.no, .c.no:hover:not(:disabled) { background: color-mix(in oklab, var(--bad) 38%, #232426); color: #fbe0dc; font-weight: 700; }
+.c.maybe { background: color-mix(in oklab, var(--bad) 22%, #232426); color: #fbe0dc; }
+.doubt .ok, .doubt .no { color: var(--text); } .doubt .ok .icon { color: #8fb8e8; } .doubt .no .icon { color: #ee958d; }
+.pm.ok, .plus { color: #8fb8e8; } .pm.no, .minus { color: #ee958d; }
+
+/* ---- Players: exactly the colours of the base's screen (GameScreen.cpp), solid but only in small patches ---- */
+:root { --p1: #e53935; --p2: #1e88e5; --p3: #fdd835; --p4: #8e24aa; }
+.floor.p { background: #26282b; } .floor.p .who { color: var(--pt); background: var(--pc); width: fit-content; padding: 6px 20px 8px; border-radius: 7px; }
+.seat { border-bottom-color: var(--pc); } .seat.on { border-bottom-width: 6px; margin-bottom: -3px; } .seat .n { color: var(--text); }
+.seat .p { background: var(--pc); color: var(--pt); font-weight: 600; font-size: 14px; border-radius: 5px; padding: 3px 7px; }
+.protocol .name { color: var(--text); } .protocol .name::before, .mini .seat-name::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--pc); margin-right: 9px; vertical-align: -1px; }
+.pick { border-top-width: 5px; } .mini .seat-name { background: none; color: var(--text); } .mini .seat-name::before { width: 10px; height: 10px; margin-right: 6px; }
+.grid .seat-cell { background: linear-gradient(90deg, var(--pc) 5px, transparent 5px); } .grid .won { background: var(--pc); color: var(--pt); }
+
+/* ---- Hotkeys stay keys, but step back: only an outline, half as loud as the words ---- */
+main kbd, .top kbd, .primary kbd, .answers .chosen kbd, body:has(.c:focus, button:focus-visible) .answers .chosen kbd { background: rgb(0 0 0 / .1); color: rgb(255 255 255 / .6); border-color: rgb(255 255 255 / .2); border-bottom-width: 2px; font-weight: 400; }
+.answers .chosen kbd { color: rgb(255 255 255 / .82) !important; border-color: rgb(255 255 255 / .35) !important; }
+.answers kbd { min-width: 22px; height: 21px; font-size: 12px; }
+
+/* ---- Journal: a line per question ---- */
+.log { padding: 18px 0 0; } .journal { display: block; margin-top: 8px; } .journal section { border: 0; padding: 0; } .journal section + .new-theme { margin-top: 10px; }
+.line { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 2px 8px; border-radius: 6px; list-style: none; } .log summary.line { color: var(--text); } .line::-webkit-details-marker { display: none; }
+summary.line:hover, details[open] > .line { background: #292b2e; } .at { width: 62px; color: transparent; font-size: 14px; } .new-theme .at { color: var(--muted); } .worth { width: 30px; text-align: right; font-weight: 600; }
+.chips { flex: 1; display: flex; flex-wrap: wrap; gap: 2px 22px; } .chip { white-space: nowrap; } .chip::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--pc); margin-right: 8px; }
+.chip .pm { font-size: 16px; margin-left: 4px; } .pm.open { color: #fff; } .nobody { color: var(--muted); }
+.fix { color: var(--muted); font-size: 14px; opacity: 0; } .line:hover .fix, .line:focus-visible .fix, details[open] > .line .fix { opacity: 1; }
+.log .more { display: grid; gap: 10px; margin: 4px 0 14px 124px; padding: 8px 0 4px; font-size: 14px; color: var(--muted); } .log details { margin: 0; }
+.log .ev { display: grid; grid-template-columns: 150px 150px 1fr; align-items: center; gap: 12px; border: 0; padding: 0; margin: 0; color: var(--text); } .log .ev small { font-size: 14px; }
+.log .set { grid-column: auto; width: 150px; } .set button { padding: 4px 0; } .set button[aria-pressed=true] { background: #75787f; color: #fff; }
+.repair { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; } .repair .shift { font-size: 14px; gap: 8px; } .repair .shift button { padding: 5px 10px; font-size: 14px; } .repair select { font-size: 14px; padding: 4px 6px; margin-left: 6px; } .repair .icon { margin: 0 3px; }
+.log .strays { margin-top: 16px; } .log .strays summary { font-size: 14px; padding: 0 8px; } .log .strays ol { max-width: 520px; } .log .strays li { display: grid; grid-template-columns: 1fr 110px 150px; gap: 12px; border: 0; padding: 0 8px; }
+/* The reminder about the previous press: a normal button, clear of the name */
+.what .note { margin-top: 5px; } .floor .note button { margin: 0; background: none; color: var(--text); box-shadow: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+
+/* The journal is plain text: no player colours, no plus and minus colours */
+.log .chip::before { display: none; } .log .pm { color: var(--text); } .log .chip { color: #b9b7b0; }
+
+/* ---- P1-P4 in the fight's table; in the results only right and wrong have a colour ---- */
+.protocol .name::before, .mini .seat-name::before { display: none; }
+.seat-no { display: inline-block; font-style: normal; font-weight: 600; font-size: 12px; line-height: 1; padding: 4px 6px; border-radius: 4px; margin-right: 9px; background: var(--pc); color: var(--pt); }
+.legend { margin: -8px 0 12px; } .legend i { display: inline-block; width: 11px; height: 11px; margin: 0 7px 0 0; } .legend .bad, .legend b { margin-left: 18px; } .legend i.good { background: var(--good); } .legend i.bad { background: var(--bad); }
+.legend b, .grid .won { color: #fff; font-weight: 700; background: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; } .legend b { margin-right: 7px; }
+.grid .seat-cell:not(.won) { background: none; color: #b9b7b0; } .grid .seat-name small { color: var(--muted); font-size: 12px; margin-right: 3px; }
+.grid :is(td, i).good.some { background: color-mix(in oklab, var(--good) 42%, #232426); color: #fff; } .grid :is(td, i).bad.some { background: color-mix(in oklab, var(--bad) 36%, #232426); color: #fff; }
+.by { display: block; }
+
+/* ---- Results: separate tables on common rows; fights one above another with the same columns ---- */
+.grid { background: none; } .grid td, .grid tbody th { background: #232426; } .grid td.gap { border-block: 0; background: none; width: 18px; padding: 0; }
+.fights { display: block; } .one { table-layout: fixed; width: 100%; max-width: 940px; min-width: 660px; margin-bottom: 22px; font-size: 15px; }
+.fights .one th, .fights .one td { padding: 6px 2px; } .fights .one tr > th:first-child { padding-left: 10px; } .one .c-name { width: 190px; } .one .c-sum { width: 62px; } .one .c-gap { width: 18px; }
+.one small { color: var(--muted); font-size: 12px; margin-right: 4px; } .grid.one .title { color: var(--text); font-size: 16px; font-weight: 600; }
+.grid td.gap { padding: 0 6px; }
+.grid td.gap { padding: 0 4px; } .grid:not(.one) th, .grid:not(.one) td:not(.gap) { padding-inline: 4px; } .grid:not(.one) tr > th:first-child { padding-inline: 10px; }
+/* The player's number on the card of whoever is answering */
+.floor.p .who { padding-left: 14px; } .who-no { font-style: normal; font-weight: 700; padding-right: 14px; margin-right: 16px; border-right: 2px solid color-mix(in srgb, var(--pt) 45%, transparent); }
+.one { max-width: none; min-width: 900px; } .one .c-name { width: 170px; } .one .c-sum { width: 64px; } .one .c-gap { width: 14px; } .grid thead th { font-size: 12px; }
+
+/* ---- The row of answers never changes; START lives in the bar. Colour = what a button does, frame = where the keyboard is. ---- */
+.answers button, .answers .chosen, body:has(.c:focus, button:focus-visible) .answers .chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 74%, #303236), color-mix(in oklab, var(--tone) 62%, #2b2d30)); color: #f3f1ea;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 4px 0 var(--edge), 0 6px 9px rgb(0 0 0 / .28); }
+.answers button.chosen, .where button.chosen { outline: 2px solid #e6e3da; outline-offset: 3px; } body:has(.c:focus, button:focus-visible) :is(.answers, .where) .chosen { outline: 0; }
+.answers .chosen kbd { color: rgb(255 255 255 / .6) !important; border-color: rgb(255 255 255 / .2) !important; }
+.answers button:disabled { opacity: 1; color: #85847f; background: linear-gradient(color-mix(in oklab, var(--tone) 24%, #2a2c2f), color-mix(in oklab, var(--tone) 18%, #27292c)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .04); border-color: transparent; }
+.answers button:disabled kbd { opacity: .55; } .answers .icon { flex: none; }
+.floor { gap: 24px; } .where.idle button { visibility: visible; }
+.answers.side { display: block; margin: 0; flex: none; } .answers.side button { width: 250px; height: 76px; padding: 0 12px; } .answers.side .next { --tone: #5b5e64; } .answers.side .next b { font-size: 19px; }
+/* START first in the bar; the arrows look the same whether or not somebody answers */
+.floor:has(.side) { padding-left: 14px; } .where.idle button:not(:disabled) { background: linear-gradient(#484a4f, #3a3c40); color: var(--text); }
+.top button:focus-visible { outline: 2px solid #e6e3da; outline-offset: 2px; border-radius: 8px; }
+.answers .no:not(:disabled), .answers .no.chosen, body:has(.c:focus, button:focus-visible) .answers .no.chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 54%, #303236), color-mix(in oklab, var(--tone) 44%, #2b2d30)); }
+.answers .maybe:not(:disabled), .answers .maybe.chosen, body:has(.c:focus, button:focus-visible) .answers .maybe.chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 50%, #303236), color-mix(in oklab, var(--tone) 40%, #2b2d30)); }
+/* Not working yet: struck through, the tip says what it will do */
+.links s { color: var(--muted); } .links [data-tip] { position: relative; } .links [data-tip]::after { left: auto; right: 0; }
+.floor:has(.side) { padding-left: 24px; }
+/* START in the main row. Teal means "right", so START is a light neutral. */
+.answers:not(.side) { grid-template-columns: minmax(150px, .8fr) 1fr 1fr 1fr minmax(150px, .62fr); }
+.answers .start { --tone: #a19e94; }
+.answers button b { white-space: nowrap; }
+@media (max-width: 1200px) { .answers button b { font-size: 19px; gap: 7px; } .answers .maybe b { font-size: 16px; } .answers button { padding-inline: 4px; } }
+.answers .stop { --tone: #6d7078; }
+/* The countdown and the name stand level with the question's value: no room is kept for an empty note */
+.what .note:empty { display: none; } .floor.running .who { line-height: 1; font-variant-numeric: tabular-nums; transform: translateY(-4px); }
+
+/* Brighter blue and red */
+.answers .ok:not(:disabled), .answers .ok.chosen, body:has(.c:focus, button:focus-visible) .answers .ok.chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 88%, #303236), color-mix(in oklab, var(--tone) 74%, #2b2d30)); }
+.answers .no:not(:disabled), .answers .no.chosen, body:has(.c:focus, button:focus-visible) .answers .no.chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 84%, #303236), color-mix(in oklab, var(--tone) 70%, #2b2d30)); }
+.answers .maybe:not(:disabled), .answers .maybe.chosen, body:has(.c:focus, button:focus-visible) .answers .maybe.chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 66%, #303236), color-mix(in oklab, var(--tone) 52%, #2b2d30)); }
+.answers :is(.ok, .no):not(:disabled) kbd { color: rgb(255 255 255 / .8) !important; border-color: rgb(255 255 255 / .32) !important; }
+.c.ok, .c.ok:hover:not(:disabled) { background: color-mix(in oklab, var(--good) 74%, #232426); } .c.no, .c.no:hover:not(:disabled) { background: color-mix(in oklab, var(--bad) 62%, #232426); color: #fff; } .c.maybe { background: color-mix(in oklab, var(--bad) 32%, #232426); }
+.grid :is(td, i).good.some { background: color-mix(in oklab, var(--good) 62%, #232426); } .grid :is(td, i).bad.some { background: color-mix(in oklab, var(--bad) 56%, #232426); }
+/* "Minus for now" is a minus: the same red */
+.answers .maybe { --tone: var(--bad); }
+.answers .maybe:not(:disabled), .answers .maybe.chosen, body:has(.c:focus, button:focus-visible) .answers .maybe.chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 84%, #303236), color-mix(in oklab, var(--tone) 70%, #2b2d30)); }
+.answers .maybe:not(:disabled) kbd { color: rgb(255 255 255 / .8) !important; border-color: rgb(255 255 255 / .32) !important; }
+/* "Ой" is a short word: a narrow button, but wide enough for its keys when it is chosen */
+.answers:not(.side) { grid-template-columns: minmax(150px, .8fr) 1fr 1fr minmax(158px, .5fr) minmax(150px, .62fr); }
+
+/* ---- Prototype ---- */
+.brand { font-weight: 700; } .links button { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick input { font-weight: 600; } .go label { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .go input { width: 80px; }
+.foot { margin-top: 24px; }
+dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-wrap: wrap; gap: 8px; } #dlg-write { width: min(860px, 94vw); }
+#dlg-write table { font-size: 15px; } #dlg-write th, #dlg-write td { padding: 5px 7px; text-align: center; border-top: 1px solid var(--line); } #dlg-write :is(th, td):first-child { text-align: left; }
+#dlg-write td.diff { background: #5a3a22; } #dlg-write s { color: #e8c9a8; }
+[hidden] { display: none !important; }
+.pick input, .go input { background: #1a1b1d; color: var(--text); border: 1px solid #45474c; border-radius: 6px; padding: 8px 10px; }
+.emu a { color: inherit; }
+/* Tips from the top bar go over the page, and the emulator settings go over the top bar */
+.top { position: relative; z-index: 20; } .emu { z-index: 30; }
+.links button[data-tip] { overflow: visible; }
+.brand { white-space: nowrap; } .proto { margin-left: 8px; padding: 2px 9px; border: 1px dashed #a89a6a; border-radius: 6px; color: #e3d391; font-size: 14px; font-weight: 500; }
+/* Acid: something here does not work yet */
+:root { --acid: #c8ff00; }
+.links button.off, .links button.off:hover { background: var(--acid); color: #14160a; font-weight: 600; } .links button.off::before { background: #14160a; }
+.answers button.todo { background: repeating-linear-gradient(-45deg, rgb(200 255 0 / .1) 0 8px, transparent 8px 16px), var(--btn); border: 2px dashed var(--acid); color: var(--text); }
+.answers button.todo:hover { background: repeating-linear-gradient(-45deg, rgb(200 255 0 / .2) 0 8px, transparent 8px 16px), var(--btn); }
+.answers button.todo span { color: var(--acid); }
+.needs { margin: 10px 0 0; padding: 9px 14px; border-left: 3px solid var(--acid); background: rgb(200 255 0 / .06); font-size: 15px; } .needs b { color: var(--acid); font-weight: 600; }
+
+/* ---- Voice ---- */
+.links .voice { display: inline-flex; align-items: center; gap: 7px; } .links .voice::before { display: none; } .links .voice[aria-pressed=false] { color: var(--muted); }
+
+/* ---- The score on one line ---- */
+.seat .sc { display: flex; align-items: baseline; justify-content: flex-end; gap: 10px; } .seats { margin-top: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* ---- Low window, or half a laptop's screen: the whole fight without scrolling ---- */
+@media (max-width: 1000px), (max-height: 900px) {
+  .top { padding-block: 4px; } main { padding-block: 10px; } .head { margin-bottom: 8px; } #fhead { min-height: 42px; } #fhead h1 { font-size: 21px; } #fhead .quiet { padding: 6px 11px; font-size: 15px; }
+  .floor { min-height: 72px; padding-block: 6px; } .what .who { font-size: 32px; } .floor.p .who { padding-block: 3px 5px; }
+  .where span { width: auto; min-width: 82px; } .where b { font-size: 32px; }
+  .answers { margin: 10px 0 12px; } .answers button { height: 66px; gap: 4px; } .answers button b { font-size: 20px; } .answers .maybe b { font-size: 17px; } .answers.side button { height: 58px; }
+  .needs { margin: 0; padding: 5px 12px; font-size: 14px; } .seats { margin: 8px 0 10px; } .seat { padding: 2px 4px 4px; min-height: 0; } .seat .s { font-size: 26px; }
+  .protocol { margin-bottom: 10px; } .protocol .theme { padding: 3px 0 0; } .protocol .vals button { padding: 0 0 2px; } .protocol .vals .cur button { padding-top: 2px; } .c { font-size: 21px; } .protocol .total { font-size: 17px; }
+}
+@media (max-width: 1000px) {
+  .top { padding-inline: 14px; gap: 10px; flex-wrap: nowrap; } .links { gap: 2px; min-width: 0; } main { padding-inline: 12px; } #fhead { gap: 8px; flex-wrap: nowrap; } #fhead h1 { white-space: nowrap; } #fhead .quiet { white-space: nowrap; }
+  /* a minus to be decided takes the room of the words, so that nothing moves down */
+  #fhead:has(.doubt) .quiet { font-size: 0; } #fhead:has(.doubt) .quiet .icon { width: 17px; height: 17px; margin: 0; } .doubt { min-width: 0; font-size: 14px; } .doubt button { padding: 5px 9px; }
+  .floor { gap: 14px; padding-inline: 10px; } .floor:has(.side) { padding-left: 10px; } .what .who { font-size: 27px; line-height: 1.1; } .who-no { padding-right: 10px; margin-right: 11px; } .answers.side button { width: 170px; } .answers.side .next b { font-size: 15px; }
+  .answers:not(.side) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.15fr) minmax(0, .6fr) minmax(0, 1fr); gap: 9px; } .answers .reset .enter + .enter { display: none; } .answers button b { font-size: 16px; gap: 6px; } .answers .maybe b { font-size: 16px; } .answers button span { gap: 3px; }
+  .answers kbd { min-width: 19px; padding: 0 4px; font-size: 11px; } .answers button span kbd:nth-child(2):not(.enter) { display: none; }
+  .needs span { display: none; }
+  /* the name on the left, on two lines if it is long; beside it the score, and under the score what was won and lost */
+  .seats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .seat { gap: 6px; padding-inline: 0; } .seat .p { font-size: 12px; padding: 3px 5px; }
+  .seat .n { font-size: 14px; min-width: 0; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; } .seat .sc { flex-direction: column; align-items: flex-end; gap: 1px; line-height: 1; } .seat .sc small { font-size: 12px; } .seat .s { font-size: 21px; } .seat .lag { font-size: 12px; }
+  .protocol .name { font-size: 13px; line-height: 1.05; padding: 0 3px 0 0; } .protocol .seat-no { font-size: 11px; padding: 3px 4px; margin-right: 5px; } .protocol .name { display: table-cell; } .protocol .total { font-size: 16px; } .protocol .vals .total { font-size: 12px; letter-spacing: -.02em; }
+  .protocol .part, .protocol .vals button, .protocol .vals .part { font-size: 13px; }
+}
+@media (max-width: 720px) { .seat { gap: 4px; } .seat .n { font-size: 13px; letter-spacing: -.01em; } .seat .s { font-size: 19px; } .seat .p { padding-inline: 4px; } .answers button b { font-size: 15px; gap: 4px; } .answers .maybe b { font-size: 15px; } .answers button span { gap: 2px; } .answers kbd { padding: 0 3px; } }
+@media (max-height: 700px) {
+  main { padding-block: 5px; } .head { margin-bottom: 5px; } #fhead { min-height: 36px; } #fhead .quiet { padding-block: 3px; } .floor { min-height: 58px; padding-block: 2px; } .where { padding: 0 4px; } .where button { padding-block: 7px; } .where b { font-size: 26px; }
+  .answers { margin: 7px 0 9px; } .answers button { height: 54px; gap: 2px; } .answers.side button { height: 50px; } .seats { margin: 4px 0 7px; } .protocol { margin-bottom: 6px; } .protocol .theme, .protocol .vals button { line-height: 1.2; } .c { font-size: 18px; }
+}
+/* Statistics: the score and its two parts first, then the values */
+.stats :is(th, td):is(:nth-child(5), :nth-child(7), :nth-child(12)) { border-left: 1px solid #46484d; }
+.tools button .icon { margin-right: 7px; }
+/* Numbers line up on the right; the values stay in the middle of their square cells */
+.protocol .part, .protocol .vals .part, .protocol .total, .protocol .vals .total { text-align: right; padding-right: 7px; }
+.stats :is(th, td):not(:first-child) { text-align: right; padding-inline: 10px; } .stats table { width: auto; }
+/* The emulator: the settings under its buttons, beside them the log, the newest line at the bottom. A fixed height, so that the app below does not jump */
+.emu .controls { flex: 1; display: flex; align-items: stretch; gap: 24px; } .emu .remote { flex: none; } .emu .remote > p { display: flex; gap: 8px; margin: 0 0 8px; }
+.emu .opts { display: grid; gap: 3px; } .emu .opts > div { margin: 0; gap: 0; flex-wrap: nowrap; } .emu .swap { gap: 0; } .emu .swap span { width: 122px; margin: 0; color: #a9b0a4; font-size: 12px; } .emu .swap button { padding: 1px 8px 2px; font-size: 12px; margin-right: -1px; }
+.emu .say { flex: 1; min-width: 0; margin: 0; height: 208px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #474c43 transparent; font: 14px/1.4 "Golos Text", "Segoe UI", system-ui, sans-serif; border-left: 1px solid #474c43; cursor: text; }
+.emu .say > div { padding: 1px 0 1px 14px; } .emu .say .words { color: #d6dacf; } .emu .say b { color: #f0f3ea; margin: 0; }
+.emu .say .event { font: 12px/1.6 ui-monospace, "SF Mono", Consolas, monospace; color: #8b9286; } .emu .say .note { color: #8b9286; }
+.emu .say kbd { border: 1px solid #6b7266; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 11px; line-height: 1.2; color: #dfe3da; }
+.emu .say .seat-no { font-size: 10px; padding: 3px 4px; margin-right: 1px; vertical-align: 1px; } .emu .say .waits { color: #0d0e0d; background: #dfe3da; width: fit-content; margin-left: 14px; padding: 0 8px; font-weight: 600; }
+.emu .say ::selection { background: #4f7fb8; color: #fff; }
+@media (max-width: 1000px) { .emu { flex-wrap: wrap; padding-inline: 14px; gap: 6px 18px; } .emu .sim { order: 1; flex: 1 0 100%; } .emu > a { margin-left: auto; padding-top: 8px; } .emu .controls { flex-direction: column; gap: 8px; } .emu .opts { grid-template-columns: repeat(2, max-content); gap: 3px 22px; }
+  .emu .say { flex: none; height: 134px; border: 0; } .emu .say > div { padding-left: 0; } .emu .say .waits { margin-left: 0; padding-left: 8px; } }
+.protocol .total, .protocol .vals .total { padding-right: 16px; }
+/* No lines around the empty corners above the names and above the total */
+.protocol { border-top: 0; } .protocol .vals > :is(:first-child, :last-child) { border-top: 0; }
+@media (max-width: 1000px) { .protocol .total, .protocol .vals .total { padding-right: 12px; } }
+/* The fight in the top bar: its number, the names, undo, a void question, a minus to be decided. No row of its own */
+.top { flex-wrap: nowrap; min-height: 46px; padding-block: 3px; } #fhead { display: flex; align-items: center; gap: 8px; min-height: 0; min-width: 0; white-space: nowrap; }
+#fhead h1 { font-size: 17px; } #fhead .quiet { padding: 4px 9px; font-size: 14px; } #fhead .icon { margin-right: 6px; } #fhead .doubt { margin: 0 0 0 6px; padding-block: 1px; font-size: 14px; line-height: 1.1; } #fhead .doubt button { padding: 4px 9px; }
+#fhead .quiet[data-act=edit] { padding: 6px 7px; background: none; border-color: transparent; box-shadow: none; } #fhead [data-act=edit] span { display: none; } #fhead [data-act=edit] .icon { margin: 0; }
+#fhead [data-tip]::after { right: auto; left: 0; }
+@media (max-width: 1500px) { #fhead:has(.doubt) .quiet > span { display: none; } }
+@media (max-width: 1000px) {
+  #fhead { gap: 6px; } #fhead .quiet > span { display: none; } #fhead:has(.doubt) .quiet { font-size: 14px; } #fhead:has(.doubt) .quiet .icon { width: 1.05em; height: 1.05em; margin-right: 6px; }
+  /* the decision takes the place of the name and the number, so that nothing below moves */
+  .top:has(.doubt) .brand, #fhead:has(.doubt) :is(h1, [data-act=edit]) { display: none; } #fhead .doubt { margin-left: 0; } .top:has(.doubt) .links .voice { display: none; }
+  #fhead .doubt button { padding: 4px 8px; } #fhead .doubt button span { display: none; } #fhead .doubt button .icon { margin: 0; } .links button { padding-inline: 7px; }
+}
+@media (max-width: 720px) { .proto { display: none; } }
+@media (max-width: 1280px) { .top:has(.doubt) .brand, #fhead .doubt button span { display: none; } #fhead .doubt button .icon { margin: 0; } }
+.emu [data-tip]::after { left: 0; right: auto; top: calc(100% + 6px); } .emu [data-tip]:hover { z-index: 6; }
+@media (max-width: 1000px) { .emu .swap:nth-child(odd):not(.from) [data-tip]::after { left: auto; right: 0; } }
+/* Pressed by the emulation: down, bright, with a ring, also when the button has already done its work */
+.answers button.pushed, .answers button.pushed:disabled, .doubt button.pushed { transform: translateY(3px); filter: brightness(1.45) saturate(1.15); color: #fff; box-shadow: 0 0 0 3px #f0f3ea, inset 0 3px 8px rgb(0 0 0 / .45); opacity: 1; }
+.answers button.pushed kbd { opacity: 1; }
+.answers button.pushed, .doubt button.pushed { animation: push .5s ease-out; }
+@keyframes push { 0% { transform: none; } 25% { transform: translateY(5px) scale(.95); } 60% { transform: translateY(5px) scale(.95); } 100% { transform: translateY(3px); } }
+#tap { position: fixed; z-index: 25; pointer-events: none; }
+#tap i { position: absolute; inset: 0; border: 4px solid #fff; border-radius: 10px; opacity: 0; animation: tap-ring .8s ease-out .12s; } #tap i + i { animation-delay: .3s; }
+#tap b { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px; border-radius: 50%; background: rgb(255 255 255 / .55); border: 3px solid #fff; box-shadow: 0 2px 10px rgb(0 0 0 / .5); opacity: 0; animation: tap-dot .7s ease-out; }
+@keyframes tap-ring { from { opacity: 1; inset: 0; } to { opacity: 0; inset: -22px; border-radius: 28px; } }
+@keyframes tap-dot { 0% { opacity: 0; transform: scale(2); } 20% { opacity: 1; transform: scale(.8); } 55% { opacity: 1; transform: scale(.8); } 100% { opacity: 0; transform: scale(1.5); } }
+@media (prefers-reduced-motion: reduce) { .answers button.pushed, .doubt button.pushed, #tap i, #tap b { animation: none; } #tap i:first-child { opacity: 1; inset: -5px; } }
+.emu .say .event .seat-no { background: none; color: inherit; box-shadow: inset 0 0 0 1px #6b7266; }
+/* In a real game the state of the base takes its place here too */
+@media (max-width: 1200px) { .top:has([data-act=open-link] + [data-act=open-link]) #fhead .quiet > span { display: none; } }
+@media (max-width: 1000px) {
+  .links .voice i, .links .voice .icon { display: none; } .links .voice u { display: inline-block; text-transform: capitalize; } .links .voice { gap: 0; padding-inline: 8px; }  /* the speaker is on the score button */
+  .top:has(.doubt) [data-act=open-link] + [data-act=open-link] { display: none; }
+}
+.emu .swap output { min-width: 44px; text-align: center; font-size: 12px; color: #dfe3da; } .emu .swap button:disabled { opacity: .4; }
+.seats { grid-template-columns: repeat(4, minmax(min-content, 1fr)) auto !important; }  /* no card is narrower than its surname */
+/* After the fourth player: the score aloud, flat like the cards, with a line of no player's colour */
+.seats .aloud { align-self: stretch; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 4px 12px 8px; font-size: 15px; font-weight: 500; color: #b9b7b0; background: none; border: 0; border-bottom: 3px solid #45474c; border-radius: 0; box-shadow: none; }
+.seats .aloud:hover { color: var(--text); border-color: #7b7d82; } .seats .aloud:active { color: #fff; border-color: var(--text); } .seats .aloud .icon { width: 19px; height: 19px; } .seats .aloud[data-tip]::after { left: auto; right: 0; }
+@media (max-width: 1000px) { .seats .aloud { padding: 2px 8px 4px; } .seats { gap: 6px; } .seats .aloud span { display: none; } }
+.emu .swap:is(.from, .by-marks) { grid-column: 1 / -1; }
+.links .fixed:disabled { opacity: 1; color: var(--text); cursor: default; }
+.log .whole { margin: 0; } .log .whole > summary { color: var(--muted); }
+.links .voice { white-space: pre; }
+.links .connected, .links .connected:disabled { color: #f4f2ec; font-weight: 600; } .links .connected::before { background: #58a6ff; box-shadow: 0 0 0 3px rgb(88 166 255 / .25); }
+.links .voice i { font-style: normal; } .links .voice u { text-decoration: none; }
+/* a minus to be decided needs the room: only the short word stays */
+@media (max-width: 1600px) { .top:has(.doubt) .links .voice i { display: none; } .top:has(.doubt) .top:has(.doubt) .links .voice u { display: inline-block; text-transform: capitalize; } }
+/* all the modes lie in one place, so nothing moves when they change */
+.links .modes { display: inline-grid; vertical-align: bottom; text-align: left; } .links .modes b { grid-area: 1 / 1; font-weight: inherit; visibility: hidden; } .links .modes .now { visibility: visible; } .links .voice .icon { flex: none; width: 16px; }
+.links .voice { border: 1px solid #55585e; border-radius: 8px; background: linear-gradient(#484a4f, #3a3c40); box-shadow: 0 2px 0 #18191b; padding-block: 4px; margin-right: 8px; }
+.links .voice:hover { background: linear-gradient(#52555a, #44464b); } .links .voice:active { transform: translateY(2px); box-shadow: none; }
+.links .voice[aria-pressed=false] { background: none; box-shadow: none; }
+/* narrow: the sheet does not work yet, so it gives its place to the base, which is never cut short */
+@media (max-width: 900px) { .links button:has(> s) { display: none; } .links .voice { margin-right: 2px; padding-inline: 7px; } .links .connected, .links .off { flex: none; max-width: none; } }
+@media (max-width: 720px) { .top { gap: 6px; } .top #fhead .quiet kbd { display: none; } }
+.links .voice[aria-pressed=false] :is(i, u) { text-decoration: line-through; }
+/* the question mark beside the modes: the explanation opens on hover and stays after a click */
+.emu .swap.by-marks { position: relative; } .emu .swap .help { width: 20px; height: 20px; padding: 0; margin-left: 9px; border-radius: 50%; border-color: #8b9186; line-height: 1; font-weight: 700; } .emu .swap .help:hover, .emu .swap .help[aria-expanded=true] { background: #dfe3da; color: #14160f; }
+.emu .helpbox { display: none; position: absolute; z-index: 7; left: 122px; top: calc(100% + 8px); width: 430px; max-width: calc(100vw - 150px); margin: 0; padding: 12px 15px; border-radius: 6px; background: #e6e3da; color: #1e1f21; font: 14px/1.4 var(--font, system-ui); box-shadow: 0 6px 20px rgb(0 0 0 / .5); }
+.emu .help:hover + .helpbox, .emu .help:focus-visible + .helpbox, .emu .helpbox.open { display: block; } .helpbox dt { font-weight: 700; } .helpbox dd { margin: 1px 0 9px; } .helpbox dd:last-child { margin: 1px 0 0; }
+/* a changed score rolls over */
+.s b { display: inline-block; position: relative; font-weight: inherit; } .s:has([data-was]) { display: inline-block; overflow-x: visible; overflow-y: clip; }
+.s [data-was] { animation: roll .42s cubic-bezier(.2,.8,.2,1); } .s [data-was]::before { content: attr(data-was); position: absolute; right: 0; bottom: 100%; }
+@keyframes roll { from { transform: translateY(100%); } to { transform: none; } }
+.one-of { display: inline-grid; } .one-of > span { grid-area: 1 / 1; visibility: hidden; } .one-of > .now { visibility: visible; } .emu .remote button:disabled { opacity: .4; }
+/* what was won above what was lost; the widths are kept, so the name never moves */
+.seat .sc { font-variant-numeric: tabular-nums; }
+@media (min-width: 1001px) { .seat .sc { align-items: center; } .seat .s { min-width: 3ch; } .seat .sc small { display: grid; min-width: 4ch; line-height: 1.2; text-align: right; } }
+.stats td { font-variant-numeric: tabular-nums; } .stats :is(th, td):nth-child(n+7) { min-width: 40px; box-sizing: border-box; }
+@media (max-width: 1000px) { .stats :is(th, td):not(:first-child) { padding-inline: 3px; font-size: 13px; } .stats :is(th, td):nth-child(n+7) { min-width: 30px; } .stats .name { font-size: 13px; padding: 4px 6px 4px 8px; } }
+.stats h3 { margin: 0; font-size: inherit; font-weight: 500; color: var(--muted); }
+@media (max-width: 1000px) { .stats th[title] span { display: none; } .stats th[title]::after { content: '✓'; } .stats th[title] + th[title]::after { content: '✕'; } .stats :is(th, td):is(:nth-child(5), :nth-child(6)) { min-width: 28px; } }
+/* Who answers: a neutral panel, only the number is in the player's colour. The name keeps to one line, so the panel never grows. */
+.floor.p .who { background: none; color: #f4f2ec; padding: 0; width: auto; max-width: 100%; display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+.who-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.floor.p .who-no { flex: none; margin: 0; border: 0; padding: .16em .36em .2em; border-radius: .34em; line-height: 1; font-size: .92em; background: var(--pc); color: var(--pt); }
+/* Who pressed later: right beside the name, one under another. The place is kept while it is empty, so nothing moves. */
+.floor:has(.lates) .what { flex: 0 1 auto; } .floor .side { margin-left: auto; }
+.lates { flex: none; width: 220px; margin-left: 8px; display: grid; grid-template-columns: auto minmax(0, auto) auto; justify-content: start; align-content: center; align-items: baseline; gap: 1px 8px; font-size: 15px; line-height: 1.15; color: var(--muted); }
+.lates span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lates b { color: var(--text); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lates i { font-style: normal; font-weight: 600; }
+@media (max-width: 1000px) { .lates { width: 92px; margin-left: 0; font-size: 13px; grid-template-columns: auto auto; gap: 1px 6px; } .lates span { display: none; } .floor.p .who { gap: 10px; } }
+@media (max-width: 750px) { .floor.p .who { font-size: 21px; } }
