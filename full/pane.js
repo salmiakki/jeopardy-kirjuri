@@ -83,7 +83,12 @@ function slide({ t, i }, start, now) {
 // The fight shows the names of its themes. Added themes are the next ones of the pack that are not in the fight yet.
 let sent = '';
 const brief = (s) => s.replace(/\s*Автор:.*$/, '').replace(/\s*\([^()]*\)\s*$/, '').replace(/([^.\s]{2,})\.$/, '$1') || s;
+// What the host in the emulator reads: the questions of the opened file, if all five of the theme were found.
 const plain = (s) => s.replace(/\u0301/g, '');
+function toRead(t) {
+  const five = original ? PACK.themes[t][1] : [];
+  return five.length === 5 && five.every((x) => x.found) ? five.map((x) => ({ text: plain(x[0]), answer: plain(bare(x[1])) })) : undefined;
+}
 // Without a file the emulator makes the questions up; the same ones are shown here.
 let madeUp = null, madeUpThemes = 0;
 function takeMadeUp() {
@@ -100,7 +105,7 @@ function share_() {
   if (played.length > n) played.length = n;
   while (played.length < n) { const next = PACK.themes.findIndex((_, i) => !played.includes(i)); if (next < 0) break; played.push(next); }
   // Stress marks are for the one who reads aloud: on the left only.
-  const names = JSON.stringify(played.map((t) => PACK.themes[t] && { short: plain(brief(PACK.themes[t][0])), full: plain(PACK.themes[t][0]) }));
+  const names = JSON.stringify(played.map((t) => PACK.themes[t] && { short: plain(brief(PACK.themes[t][0])), full: plain(PACK.themes[t][0]), questions: toRead(t) }));
   if (names === sent) return;
   sent = names;
   frame.contentWindow.THEMES = JSON.parse(names);

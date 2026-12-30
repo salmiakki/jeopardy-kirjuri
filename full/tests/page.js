@@ -27,6 +27,8 @@
     const card = () => text.querySelector('.q.cur') || text;
     same('no full stop, stress mark kept', card().querySelector('.ans b').textContent, 'ча\u0301йник');
     same('the name in the fight', fight().THEMES[0].short, 'Кухонная');
+    same('for the emulator: without stress marks', fight().THEMES[0].questions[0], { text: 'В ЭТОМ ПРЕДМЕТЕ кипятят воду.', answer: 'чайник' });
+    same('for the emulator: without the note to the host', fight().THEMES[0].questions[1].text, 'ЕЮ едят суп.');
     goTo(4); await wait(100); same('an abbreviation keeps its full stop', card().querySelector('.ans b').textContent, 'духовка и т. д.');
     document.querySelector('#close').click(); await wait(300);
     same('the file is closed', sim ? PACK.themes.length > 0 && !original : document.body.classList.contains('empty'), true);

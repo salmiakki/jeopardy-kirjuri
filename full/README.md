@@ -11,7 +11,7 @@ The page for a host who reads from the same laptop: the themes of the pack on th
 
 - reads `F()`, `target()`, `zeroOn()`, `firstHalf()`, `zero.q`, `app.base.state` and `emulated()`;
 - calls `render()` and `ACTIONS.goto({ q })`;
-- writes `THEMES`: for each theme of the fight `{ short, full }`.
+- writes `THEMES`: for each theme of the fight `{ short, full, questions: [{ text, answer }, …] }` or `null`. Without `questions` the emulator reads its own.
 
 ## Checks
 
