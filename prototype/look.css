@@ -8,7 +8,7 @@ body { font-family: "Golos Text", "Segoe UI", system-ui, sans-serif; }
 h1 { font-weight: 600; font-size: 24px; }
 
 /* Buttons */
-main .quiet, dialog .quiet, main .primary, dialog .primary, .tools button, .where button, .answers button, .doubt button, .people form button, .floor .idle button, .shift button, .stepper button, .set button, .swap button {
+main .quiet, .top .quiet, dialog .quiet, main .primary, dialog .primary, .tools button, .where button, .answers button, .doubt button, .people form button, .floor .idle button, .shift button, .stepper button, .set button, .swap button {
   background: var(--btn); color: var(--text); border: 1px solid var(--edge); border-radius: var(--r);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .13), 0 2px 0 var(--edge), 0 3px 5px rgb(0 0 0 / .25); }
 .primary, .answers .chosen, .answers .prev.chosen, .answers .next.chosen { background: var(--main); color: #1e1f21; box-shadow: inset 0 1px 0 rgb(255 255 255 / .6), 0 2px 0 var(--edge), 0 3px 5px rgb(0 0 0 / .25); }
@@ -114,7 +114,7 @@ body:has(.c:focus, button:focus-visible) .answers .chosen { background: linear-g
 .grid .seat-cell { background: linear-gradient(90deg, var(--pc) 5px, transparent 5px); } .grid .won { background: var(--pc); color: var(--pt); }
 
 /* ---- Hotkeys stay keys, but step back: only an outline, half as loud as the words ---- */
-main kbd, .primary kbd, .answers .chosen kbd, body:has(.c:focus, button:focus-visible) .answers .chosen kbd { background: rgb(0 0 0 / .1); color: rgb(255 255 255 / .6); border-color: rgb(255 255 255 / .2); border-bottom-width: 2px; font-weight: 400; }
+main kbd, .top kbd, .primary kbd, .answers .chosen kbd, body:has(.c:focus, button:focus-visible) .answers .chosen kbd { background: rgb(0 0 0 / .1); color: rgb(255 255 255 / .6); border-color: rgb(255 255 255 / .2); border-bottom-width: 2px; font-weight: 400; }
 .answers .chosen kbd { color: rgb(255 255 255 / .82) !important; border-color: rgb(255 255 255 / .35) !important; }
 .answers kbd { min-width: 22px; height: 21px; font-size: 12px; }
 
@@ -230,8 +230,33 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 /* No lines around the empty corners above the names and above the total */
 .protocol { border-top: 0; } .protocol .vals > :is(:first-child, :last-child) { border-top: 0; }
 @media (max-width: 1000px) { .protocol .total, .protocol .vals .total { padding-right: 12px; } }
+/* The fight in the top bar: its number, the names, undo, a void question, a minus to be decided. No row of its own */
+.top { flex-wrap: nowrap; min-height: 46px; padding-block: 3px; } #fhead { display: flex; align-items: center; gap: 8px; min-height: 0; min-width: 0; white-space: nowrap; }
+#fhead h1 { font-size: 17px; } #fhead .quiet { padding: 4px 9px; font-size: 14px; } #fhead .icon { margin-right: 6px; } #fhead .doubt { margin: 0 0 0 6px; padding-block: 1px; font-size: 14px; line-height: 1.1; } #fhead .doubt button { padding: 4px 9px; }
+#fhead .quiet[data-act=edit] { padding: 6px 7px; background: none; border-color: transparent; box-shadow: none; } #fhead [data-act=edit] span { display: none; } #fhead [data-act=edit] .icon { margin: 0; }
+#fhead [data-tip]::after { right: auto; left: 0; }
+@media (max-width: 1500px) { #fhead:has(.doubt) .quiet > span { display: none; } }
+@media (max-width: 1000px) {
+  #fhead { gap: 6px; } #fhead .quiet > span { display: none; } #fhead:has(.doubt) .quiet { font-size: 14px; } #fhead:has(.doubt) .quiet .icon { width: 1.05em; height: 1.05em; margin-right: 6px; }
+  /* the decision takes the place of the name and the number, so that nothing below moves */
+  .top:has(.doubt) .brand, #fhead:has(.doubt) :is(h1, [data-act=edit]) { display: none; } #fhead .doubt { margin-left: 0; } .top:has(.doubt) .links .voice { display: none; }
+  #fhead .doubt button { padding: 4px 8px; } #fhead .doubt button span { display: none; } #fhead .doubt button .icon { margin: 0; } .links button { padding-inline: 7px; }
+}
+@media (max-width: 720px) { .proto { display: none; } }
+@media (max-width: 1280px) { .top:has(.doubt) .brand, #fhead .doubt button span { display: none; } #fhead .doubt button .icon { margin: 0; } }
+/* In a real game the state of the base takes its place here too */
+@media (max-width: 1200px) { .top:has([data-act=open-link] + [data-act=open-link]) #fhead .quiet > span { display: none; } }
+@media (max-width: 1000px) {
+  .links .voice i, .links .voice .icon { display: none; } .links .voice u { display: inline; } .links .voice { gap: 0; padding-inline: 8px; }  /* the speaker is on the score button */
+  .top:has(.doubt) [data-act=open-link] + [data-act=open-link] { display: none; }
+}
 .seats { grid-template-columns: repeat(4, minmax(min-content, 1fr)) auto !important; }  /* no card is narrower than its surname */
+.links .fixed:disabled { opacity: 1; color: var(--text); cursor: default; }
 .log .whole { margin: 0; } .log .whole > summary { color: var(--muted); }
+.links .connected, .links .connected:disabled { color: #f4f2ec; font-weight: 600; } .links .connected::before { background: #58a6ff; box-shadow: 0 0 0 3px rgb(88 166 255 / .25); }
+/* narrow: the sheet does not work yet, so it gives its place to the base, which is never cut short */
+@media (max-width: 900px) { .links button:has(> s) { display: none; } .links .voice { margin-right: 2px; padding-inline: 7px; } .links .connected, .links .off { flex: none; max-width: none; } }
+@media (max-width: 720px) { .top { gap: 6px; } .top #fhead .quiet kbd { display: none; } }
 /* what was won above what was lost; the widths are kept, so the name never moves */
 .seat .sc { font-variant-numeric: tabular-nums; }
 @media (min-width: 1001px) { .seat .sc { align-items: center; } .seat .s { min-width: 3ch; } .seat .sc small { display: grid; min-width: 4ch; line-height: 1.2; text-align: right; } }
@@ -250,4 +275,9 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 .lates i { font-style: normal; font-weight: 600; }
 @media (max-width: 1000px) { .lates { width: 92px; margin-left: 0; font-size: 13px; grid-template-columns: auto auto; gap: 1px 6px; } .lates span { display: none; } .floor.p .who { gap: 10px; } }
 @media (max-width: 750px) { .floor.p .who { font-size: 21px; } }
+@media (max-width: 1290px) { .top:has(.doubt) .links .auto-next { display: none; } } @media (max-width: 1100px) { #fhead .quiet > span { display: none; } #fhead .quiet .icon { margin-right: 6px; } }
+@media (max-width: 1100px) { .top:has(.doubt) .links .voice { display: none; } }
 .protocol sub { font-size: .72em; line-height: 0; vertical-align: -.28em; margin-left: 1px; }
+/* Small in the top bar: the word under the name, and the base in two words of the same width */
+.brand { display: inline-grid; line-height: 1.1; } .proto { margin: 0; padding: 0; border: 0; font-size: 11px; line-height: 1.1; }
+.links :is(.connected, .off) { min-width: 104px; }

@@ -311,35 +311,26 @@ const PLACES = ['start', 'ok', 'no', 'reset', 'maybe'];
 let choice = 0;
 // Up from the big buttons: the arrows change the question until Down, Enter or Escape.
 let onQuestion = false, lastTarget;
-const topRow = () => $('#fhead button:not(:disabled)');
-const toTop = () => $('.top button').focus();
+const toTop = () => $('.top button:not(:disabled)').focus();
 // The top bar: left and right choose, Enter opens, Down goes back to the page.
 function topKey(code) {
   const at = document.activeElement?.closest('.top button');
   if (!at) {
-    // From the fight in play the way up leads through the question and the row above it.
+    // From the fight in play the way up leads through the question.
     if (code !== 'ArrowUp' || view === 'fight' && F() && F().status !== 'done' || scrollY > 0 || document.activeElement?.closest('main')) return false;
     toTop();
     return true;
   }
-  const all = [...document.querySelectorAll('.top button')], by = { ArrowLeft: -1, ArrowRight: 1 }[code];
+  const all = [...document.querySelectorAll('.top button:not(:disabled)')], by = { ArrowLeft: -1, ArrowRight: 1 }[code];
   if (by) all[all.indexOf(at) + by]?.focus();
   else if (code === 'ArrowDown' || code === 'Escape') {
     at.blur();
-    if (code === 'ArrowDown' && view === 'fight') topRow() ? topRow().focus() : onQuestion = Boolean($('.where'));
+    if (code === 'ArrowDown' && view === 'fight') onQuestion = Boolean($('.where'));
     else if (code === 'ArrowDown') $('main button:not(:disabled)')?.focus();
   }
   return Boolean(by) || /^(ArrowUp|ArrowDown|Escape)$/.test(code);
 }
 function questionKey(code) {
-  const top = document.activeElement?.closest('#fhead button');
-  if (top) {
-    const all = [...document.querySelectorAll('#fhead button:not(:disabled)')], by = { ArrowLeft: -1, ArrowRight: 1 }[code];
-    if (by) all[all.indexOf(top) + by]?.focus();
-    else if (code === 'ArrowDown' || code === 'Escape') { top.blur(); onQuestion = code === 'ArrowDown' && Boolean($('.where')); }
-    else if (code === 'ArrowUp') toTop();
-    return Boolean(by) || /^(ArrowUp|ArrowDown|Escape)$/.test(code);
-  }
   if (!onQuestion) {
     if (code !== 'ArrowUp' || document.activeElement?.matches('.c') || !$('.where')) return false;
     document.activeElement?.blur();
@@ -348,7 +339,7 @@ function questionKey(code) {
   if (code === 'ArrowLeft' || code === 'ArrowRight') { ACTIONS.step({ by: code === 'ArrowRight' ? 1 : -1 }); return true; }
   if (code === 'ArrowUp') {
     onQuestion = false;
-    topRow() ? topRow().focus() : toTop();
+    toTop();
     return true;
   }
   onQuestion = false;
@@ -562,7 +553,7 @@ const seatStats = (f, seat) => stats(f.answers.filter((a) => a.seat === seat));
 // ---- Rendering ----
 function renderTop() {
   const link = app.link?.state || ['--muted', 'База'], sheet = app.sheet?.state() || ['--muted', 'Таблица'], ready = app.sheet?.ready;
-  part('#links', `${SIM ? '' : `<button data-act="open-link" ${app.link?.connected ? '' : 'class="off"'} style="--c:var(${link[0]})">${esc(link[1])}</button>`}
+  part('#links', `${SIM ? '<button data-act="open-link" class="fixed connected" title="База подключена" disabled>База ✓</button>' : `<button data-act="open-link" class="${app.link?.connected ? 'connected' : 'off'}" style="--c:var(${link[0]})" title="${esc(link[1])}" aria-label="${esc(link[1])}">${app.link?.connected ? 'База ✓' : 'Нет базы'}</button>`}
     <button data-act="open-link" style="--c:var(${sheet[0]})" ${ready ? '' : `data-tip="${TIPS.sheet}"`}>${ready ? esc(sheet[1]) : '<s>Таблица</s>'}</button>`);
   const on = app.link?.connected;
   $('#base-btn').textContent = on ? 'Отключить' : 'Подключить базу';
@@ -621,8 +612,8 @@ function barButton(f) {
 function doubtHtml(f) {
   const [a, ...rest] = doubts(f);
   if (!a) return '';
-  const button = (res, text) => `<button class="${res}" data-act="decide" data-id="${a.id}" data-r="${res}">${icon(res)}${text}</button>`;
-  return `<div class="doubt" ${seatStyle(a.seat)}><span><small>Пока минус${rest.length ? `, ещё ${rest.length}` : ''}</small>
+  const button = (res, text) => `<button class="${res}" data-act="decide" data-id="${a.id}" data-r="${res}" aria-label="${text}" title="${text}">${icon(res)}<span>${text}</span></button>`;
+  return `<div class="doubt" ${seatStyle(a.seat)}><span class="what-for"><small>Пока минус${rest.length ? `, ещё ${rest.length}` : ''}</small>
     <b>${esc(shortName(f, a.seat))}</b>, тема ${Math.floor(a.q / 5) + 1}, ${a.value}</span>${button('ok', 'Верно')}${button('no', 'Неверно')}</div>`;
 }
 
@@ -882,8 +873,7 @@ const TIPS = {
 };
 function renderFight() {
   const f = F();
-  if (!$('#floor')) setMain(`<div class="head" id="fhead"></div>
-    <div id="floor"></div><div class="seats" id="seats"></div><div id="board"></div><div id="stats"></div><section class="log" id="log"></section>`);
+  if (!$('#floor')) setMain(`<div id="floor"></div><div class="seats" id="seats"></div><div id="board"></div><div id="stats"></div><section class="log" id="log"></section>`);
   const now = target(f), id = now ? `${now.id} ${now.again} ${onlyTried(f)}` : `${mode(f)} ${f.q}`;
   if (now?.id !== lastTarget || f.q >= size(f) && !now) onQuestion = false;  // somebody has just pressed
   lastTarget = now?.id;
@@ -894,9 +884,9 @@ function renderFight() {
     if (now && document.activeElement !== document.body) document.activeElement?.matches('button') && document.activeElement.blur();
   }
   if (SIM) part('#sim', simHtml());
-  const small = (act, text, key = '') => `<button class="quiet" data-act="${act}" data-tip="${TIPS[act]}" ${act === 'undo' && !undo.length ? 'disabled' : ''}>${icon(act)}${text}${key && ` <kbd>${key}</kbd>`}</button>`;
-  part('#fhead', `<h1>${f.n} бой</h1>${doubtHtml(f)}${f.status === 'done' ? '' : (f.log.length ? small('undo', 'Отменить', 'U') + small('cut', 'Снять вопрос', 'X') : '')
-    + small('edit', 'Имена и номер')}`);  // the fight is finished from the bar, after the last question
+  const small = (act, text, key = '') => `<button class="quiet" data-act="${act}" data-tip="${TIPS[act]}" aria-label="${text}" ${act === 'undo' && !undo.length ? 'disabled' : ''}>${icon(act)}<span>${text}</span>${key && ` <kbd>${key}</kbd>`}</button>`;
+  part('#fhead', `<h1>${f.n} бой</h1>${f.status === 'done' ? '' : small('edit', 'Имена и номер')
+    + (f.log.length ? small('undo', 'Отменить', 'U') + small('cut', 'Снять вопрос', 'X') : '')}${doubtHtml(f)}`);  // the fight is finished from the bar, after the last question
   part('#floor', floorHtml(f));
   part('#seats', seatsHtml(f));
   part('#board', boardHtml(f));
@@ -947,7 +937,7 @@ function render() {
   if (app.second) return;
   renderTop();
   if (view === 'fight') renderFight();
-  else setMain(setupHtml());
+  else { part('#fhead', ''); setMain(setupHtml()); }
   store();
 }
 
