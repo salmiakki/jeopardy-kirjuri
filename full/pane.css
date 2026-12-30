@@ -26,6 +26,8 @@ p { margin: 0; }
 .q.cur { background: #303236; color: var(--text); } .q.cur .ans b { color: #fff; } .q.cur .more, .q.cur .host { color: #b9b7b0; }
 .q:not(.cur):hover { background: #26282b; }
 
+/* 2: one question, large. Every question of the pack lies in the same cell, so the answer never moves. */
+.one .text { display: flex; flex-direction: column; overflow: hidden; }
 .stack { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; }
 .stack .big { overflow-y: auto; font-size: 1.2em; line-height: 1.4; } .stack .big .v { color: var(--muted); font-size: .7em; font-weight: 600; } .stack .host { color: var(--muted); font-size: .6em; font-style: italic; }
 .reply { overflow-y: auto; padding: .7em .9em; border-radius: 9px; background: #303236; } .reply .ans b { font-size: 1.25em; font-weight: 600; color: #fff; } .reply .more { color: #b9b7b0; font-size: .82em; margin-top: .2em; }
@@ -47,6 +49,7 @@ p { margin: 0; }
 .both .text { flex: 0 0 var(--top, 45%); }
 .hgrip { position: relative; flex: none; height: 9px; background: #17181a; border-block: 1px solid var(--line); cursor: row-resize; touch-action: none; }
 .hgrip::after { content: ""; position: absolute; top: 2px; bottom: 2px; left: calc(50% - 20px); width: 40px; border-radius: 2px; background: #6b6e74; } .hgrip:hover, .rows .hgrip { background: #35373b; } .dragging.rows { cursor: row-resize; }
+ .both.one .text { padding-bottom: 14px; } 
 
 /* The theme that is played now: always in the same place, in every view */
 .now { flex: 1 0 100%; min-width: 0; display: flex; align-items: baseline; gap: 14px; color: var(--muted); font-size: 15px; white-space: nowrap; }
@@ -72,6 +75,8 @@ p { margin: 0; }
 .dropping .folded .pane { box-shadow: inset 0 0 0 2px #dedcd6; }
 
 
+.only { flex: none; align-self: center; display: flex; align-items: center; gap: 7px; color: var(--text); font-size: 14px; cursor: pointer; } .only input { width: 16px; height: 16px; margin: 0; accent-color: #dedcd6; cursor: inherit; }
+.only:has(:disabled) { opacity: .45; cursor: default; }
 /* A note to the whole theme */
 .about { padding: 0 .7em .6em; color: #b9b7b0; font-size: .8em; font-style: italic; } .stack .about { padding: 0 0 .5em; font-size: .62em; }
 
@@ -82,11 +87,34 @@ p { margin: 0; }
 .textLayer .markedContent { display: contents; } .textLayer ::selection { background: rgb(0 90 220 / .3); }
 .pane header #close { flex: none; min-width: 28px; width: 28px; height: 28px; padding: 0; background: none; border-color: transparent; box-shadow: none; color: var(--muted); font-size: 20px; line-height: 1; } .pane header #close:hover { color: var(--text); background: #303236; }
 .empty #close { display: none; }
-.pane header #open { flex: none; display: grid; place-items: center; width: 36px; padding: 0; } .sizes { flex: none; align-self: center; display: flex; gap: 6px; } .now { gap: 10px; }
+.pane header #open { flex: none; display: grid; place-items: center; width: 36px; padding: 0; } .tools .only { margin-right: 0; } .sizes { flex: none; align-self: center; display: flex; gap: 6px; } .now { gap: 10px; }
 
+/* The question that has just been finished. The place is always kept; a long comment opens over the rest when pointed at. */
+.was { position: relative; flex: none; height: var(--was); border-top: 1px solid var(--line); background: var(--bg); font-size: 16px; line-height: 20px; } .empty .was { display: none; }
+.was > div { position: absolute; inset: auto 0 0; box-sizing: border-box; height: calc(var(--was) - 1px); padding: 8px 20px; overflow: hidden; background: var(--bg); }
+.was p { margin: 0; } .was .w { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .was b { font-weight: inherit; }
+.was .c { color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); overflow: hidden; }
+.was > div:hover { height: auto; min-height: calc(var(--was) - 1px); max-height: 50vh; overflow-y: auto; z-index: 3; border-top: 1px solid var(--line); } .was > div:hover .w { white-space: normal; } .was > div:hover .c { display: block; }
+.both .was, .source .was { border-bottom: 1px solid var(--line); } .both .was > div, .source .was > div { inset: 0 0 auto; } .both .was > div:hover, .source .was > div:hover { border-top: 0; border-bottom: 1px solid var(--line); box-shadow: 0 8px 16px rgb(0 0 0 / .4); }
+.was .split .z { display: block; } .was .split .w { white-space: normal; } .was .measure .c { display: block; }
+/* The whole theme: the question before is right there in the text, no strip. The border below stays where it was. */
+.theme:not(.source) .was { display: none; } 
+.prev { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .prev > p { padding: 0 .85em; color: var(--muted); font-size: .72em; }
+body { --was: 0px; }
+.both .text { flex-basis: calc(var(--top, 45%) + 114px - var(--was)); } .was.none { border: 0 !important; } .one .text { padding-bottom: 16px; }
+.was .ask, .was .a { display: none; } .was .full .ask { display: block; color: #85847f; } .was .full .a { display: block; } .was .full .v { display: none; }
+.was > div.measure { height: auto; inset: auto 0 0; }
 /* Comments are in italics everywhere */
-.com > :last-child { font-style: italic; }
+.com > :last-child, .was .c { font-style: italic; }
+.theme.both .text { flex-basis: calc(var(--top, 45%) + 114px); }
+/* The previous question stands in the same columns as the card above it */
+.was p { position: relative; padding-left: calc(var(--size) * 3.8); } .was .c, .was .full p + p, .was .split .z { margin-top: 4px; }
+.was .l { position: absolute; left: 0; top: 0; font-style: normal; color: #7d7c78; } .was .z .l { position: static; } .was .w .z .l { white-space: nowrap; } .was .split .z .l { white-space: pre; }
+.was .split .z { position: relative; } .was .split .z .l { position: absolute; left: calc(var(--size) * -3.8); }
+/* «Один вопрос» is a button like its neighbours: dark when off, light when on */
+.only { position: relative; box-sizing: border-box; height: 32px; padding: 0 9px; border: 1px solid var(--edge); border-radius: 7px; background: var(--btn); box-shadow: inset 0 1px 0 rgb(255 255 255 / .13), 0 2px 0 var(--edge); font-size: inherit; white-space: nowrap; user-select: none; }
+.only input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; } .only:has(:checked) { background: linear-gradient(#6b6e74, #5d6066); color: #fff; } .only:has(:focus-visible) { outline: 2px solid #e6e3da; outline-offset: 2px; }
 /* The line above the themes goes on from the one under the head of the fight */
 .pane header { row-gap: 4px; } .tabs { flex-basis: auto; width: calc(100% + 24px); margin: 0 -16px 0 -8px; padding: 8px 16px 3px 8px; border-top: 1px solid var(--line); max-height: 121px; }
-.tools .sizes { margin-left: 6px; } .pane header .sizes button { padding: 0; width: 36px; }
+.only { display: grid; place-items: center; width: 36px; padding: 0; } .tools .sizes { margin-left: 6px; } .pane header .sizes button { padding: 0; width: 36px; }
 :root { color-scheme: dark; }

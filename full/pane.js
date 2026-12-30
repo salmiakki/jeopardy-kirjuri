@@ -5,7 +5,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 let PACK = { name: '', themes: [] };  // the opened one; pack-parse.mjs says what is in it
 const $ = (s) => document.querySelector(s), frame = $('#fight'), text = $('#text'), VALUES = [10, 20, 30, 40, 50];
 const inApp = (code) => frame.contentWindow.eval(code);
-let mode = 'both', sizePx = 18, q = 0, drawn = '';
+let chosen = 'theme', mode = 'both', sizePx = 18, q = 0, drawn = '';
 // Which theme of the pack is played as which theme of the fight.
 const played = [];
 const themeOf = (n) => played[Math.floor(n / 5)] ?? null;
@@ -25,6 +25,8 @@ const dot = (s) => (/[.!?»]$/.test(s) && !/»$/.test(s) ? s : `${s}.`);
 // The form is what the players have to name: a part of the question, so it stands with it.
 const parts = (x) => { const [ask, answer, also, comment, host, form, reject] = fields(x), pic = x[8], author = esc(x[9]); return { ask, form: (pic ? '<p class="host pic">В вопросе картинка, она в исходнике.</p>' : '') + (form ? `<p class="form"><span class="l">Форма: </span><span>${form}</span></p>` : ''), host: host ? `<p class="host">Ведущему: ${dot(host)}</p>` : '',
   ans: `<p class="ans"><span class="l">Ответ: </span><b>${answer}</b></p>`, more: `${also ? `<p class="more also"><span class="l">Зачёт: </span><span>${also}</span></p>` : ''}${reject ? `<p class="more also"><span class="l"><span class="long">Незачёт:</span><span class="short">Незач.:</span> </span><span>${reject}</span></p>` : ''}${comment ? `<p class="more com"><span class="l"><span class="long">Комментарий:</span><span class="short">Комм.:</span> </span><span>${dot(comment)}</span></p>` : ''}${author ? `<p class="more by"><span class="l">Автор: </span><span>${dot(author)}</span></p>` : ''}` }; };
+const prevHtml = () => `<div class="prev"><p>${esc(brief(PACK.themes[themeOf(was)][0]))}</p>${articleHtml(themeOf(was), was % 5)}</div>`;
+// One and the same card alone and in the list of the theme.
 const articleHtml = (t, i) => `<article class="q" data-t="${t}" data-i="${i}">${oneHtml(t, i)}</article>`;
 const themeHtml = (t) => PACK.themes[t][1].map((_, i) => articleHtml(t, i)).join('');
 function oneHtml(t, i) {
@@ -35,12 +37,14 @@ function oneHtml(t, i) {
 function show() {
   const t = themeOf(q), i = q % 5;
   // The made-up pack has no file, so there is only its text.
-  const now_ = original ? mode : 'parsed';
+  const now_ = original ? mode : 'parsed', variant = chosen;
   for (const b of $('#modes').children) { b.ariaPressed = b.dataset.mode === (original ? mode : 'parsed'); b.disabled = !original && b.dataset.mode !== 'parsed'; }
   const empty = !original && !PACK.themes.length;
   $('#close').hidden = !original;
-  document.body.className = `${now_}${empty ? ' empty' : ''}${document.body.classList.contains('dropping') ? ' dropping' : ''}`;
+  document.body.className = `${chosen} ${now_}${empty ? ' empty' : ''}${document.body.classList.contains('dropping') ? ' dropping' : ''}`;
   document.body.style.setProperty('--size', `${sizePx}px`);
+  $('#only').checked = chosen === 'one';
+  $('#only').disabled = now_ === 'source';  // no text to change there
   const here = Math.floor(q / 5);
   $('#tabs').innerHTML = played.map((n, at) => `<button data-theme="${at}" title="${esc(PACK.themes[n][0])}${placeIn(n) === at + 1 ? '' : `, в файле ${placeIn(n)}-я`}" class="${at < here ? 'past' : ''}" aria-current="${at === here}"><b>${at + 1}.</b><span>${esc(brief(PACK.themes[n][0]))}</span></button>`).join('');
   $('#name').textContent = $('#name').title = PACK.name;
@@ -52,28 +56,32 @@ function show() {
   $('#hgrip').hidden = now_ !== 'both';
   text.hidden = now_ === 'source';
   if (now_ !== 'parsed') original.place(t, i);
-  if (now_ === 'source') { drawn = 'original'; return; }
+  if (now_ === 'source') { drawn = 'original'; return fitWas(); }
   if (!PACK.themes.length) { text.innerHTML = '<h2>Темы не нашлись</h2><p>Читайте по исходнику.</p>'; drawn = 'none'; return; }
-  if (t === null || !PACK.themes[t]) { text.innerHTML = '<h2>Вопросы закончились</h2>'; drawn = ''; return; }
-  const want = `theme${t}`, fresh = want !== drawn;
-  const from = text.hidden ? null : text.querySelector('.q.cur'), start = from?.getBoundingClientRect().top;  // where it is seen now, also in the middle of a move
+  if (t === null || !PACK.themes[t]) { text.innerHTML = '<h2>Вопросы закончились</h2>'; drawn = ''; return fitWas(); }
+  const want = variant === 'one' ? `one${t}.${i}` : `theme${t}`, fresh = want !== drawn;
+  const from = variant === 'one' || text.hidden ? null : text.querySelector('.q.cur'), start = from?.getBoundingClientRect().top;  // where it is seen now, also in the middle of a move
   moves.splice(0).forEach((x) => x.cancel());
   if (fresh) {
-    text.innerHTML = themeHtml(t);
+    text.innerHTML = variant === 'one' ? oneHtml(t, i) : themeHtml(t);
+    // The last question of the theme before, just finished: its answer is still to be read out.
+    if (variant !== 'one' && i === 0 && was !== null && was === q - 1) text.insertAdjacentHTML('afterbegin', prevHtml());
     drawn = want;
   }
   const before = text.querySelector('.q.cur'), now = text.querySelector(`.q[data-t="${t}"][data-i="${i}"]`);
-  if (!now) { if (fresh) text.scrollTop = 0; return; }
+  if (!now) { fitWas(); if (fresh) text.scrollTop = 0; return; }
   before?.classList.remove('cur');
   now.classList.add('cur');
+  fitWas();  // measures, so only after the mark
   if (fresh) text.scrollTop = 0;
   // Another theme starts at the top; within a theme the text moves only if the question is not fully seen.
   const box = text.getBoundingClientRect(), r = now.getBoundingClientRect();
   // The question before stays in sight too: all of it, or at least its answer, if there is room for that.
-  const last = now.previousElementSibling?.closest('.q');
+  const last = variant === 'one' ? null : now.previousElementSibling?.closest('.q') || text.querySelector('.prev .q');
   const room = box.height - 20, tops = [last, last?.querySelector('.ans')].filter(Boolean).map((x) => x.getBoundingClientRect().top);
-  const top = tops.find((y) => r.bottom - y <= room) ?? r.top;
-  if (r.bottom > box.bottom - 8 || top < box.top) text.scrollTop += top - box.top - 12;
+  const top = i === 0 && last ? text.firstElementChild.getBoundingClientRect().top : tops.find((y) => r.bottom - y <= room) ?? r.top;
+  if (i === 0 && last && r.bottom - top > room) text.scrollTop += (tops.find((y) => r.bottom - y <= room) ?? r.top) - box.top - 12;
+  else if (r.bottom > box.bottom - 8 || top < box.top) text.scrollTop += top - box.top - 12;
   if (from) slide(from.dataset, start, now);
 }
 
@@ -103,7 +111,7 @@ function takeMadeUp() {
   if (original) { madeUp = null; return; }
   const now = inApp("typeof emulated === 'function' ? emulated() : null");
   if (now === madeUp && (now?.length ?? 0) === madeUpThemes) return;
-  if (now !== madeUp) played.length = 0;
+  if (now !== madeUp) { played.length = 0; was = null; }
   madeUp = now; madeUpThemes = now?.length ?? 0;
   const next = { name: now ? 'Вопросы эмулятора' : '', themes: (now || []).map((t) => [t.title, t.questions.map((x) => [x.text, x.answer, '', '', '']), '']) };
   PACK = next; drawn = '';
@@ -122,12 +130,43 @@ function share_() {
   queueMicrotask(() => setTop(topShare));  // another row of themes may have appeared
 }
 const goTo = (n) => { inApp(`ACTIONS.goto({ q: ${n} }); render()`); follow(); };
+let was = null;
+function drawWas() {
+  const x = was === null ? null : PACK.themes[themeOf(was)]?.[1][was % 5], el = $('#was');
+  el.classList.toggle('none', !x);
+  if (!x) { el.innerHTML = ''; return fitWas(); }
+  const [ask, answer, also, comment, , form, reject] = fields(x), v = VALUES[was % 5];
+  const more = (label, value) => (value ? ` <span class="z"><i class="l">${label}: </i>${value}</span>` : '');
+  el.innerHTML = `<div><p class="ask"><i class="l">${v} </i>${ask}</p>${form ? `<p class="ask"><i class="l">Форма: </i>${form}</p>` : ''}<p class="w"><i class="l v">${v} </i><i class="l a">Ответ: </i><b>${answer}</b>${more('Зачёт', also)}${more('Незач.', reject)}</p>${comment ? `<p class="c"><i class="l">Комм.: </i>${dot(comment)}</p>` : ''}</div>`;
+  fitWas();
+}
+// It lies at the bottom and is as high as it needs to be; the free room is above it. The question itself is shown when there is room
+// for it, what else is accepted has a line of its own when that fits. The current question is served first.
+const WAS = 114, LEAST_WAS = 61;  // its usual share when the border is dragged; the least it takes: the answer and a line of the comment
+function fitWas() {
+  const box = $('#was > div'), set = (px) => document.body.style.setProperty('--was', `${px}px`);
+  if (!box) return set(0);
+  const both = document.body.classList.contains('both'), stack = text.querySelector(':scope > .stack');
+  const all = both ? parseFloat(pane.style.getPropertyValue('--top')) + WAS : pane.clientHeight - pane.querySelector('header').offsetHeight;
+  const card = stack ? [...stack.children].reduce((n, x) => n + Math.max(x.scrollHeight, x.offsetHeight), 16) + 36 : 90;
+  const free = text.hidden ? WAS : all - card;
+  const high = (name) => { box.className = `${name} measure`; const h = box.offsetHeight; box.className = name; return h + 1; };
+  let h = high('full split');
+  if (h > free) h = high('split');
+  if (h > free) h = Math.min(high(''), Math.max(free, LEAST_WAS));  // the comment is cut, all of it is there under the mouse
+  box.style.setProperty('--lines', Math.max(1, Math.floor((h - 41) / 20)));
+  set(text.hidden ? WAS : h);
+}
+new ResizeObserver(fitWas).observe($('#pane'));
 // The question the fight shows: when the time is up, it stays a little longer than F().q does.
 const SHOWN = "zeroOn(F()) || typeof firstHalf === 'function' && firstHalf(F()) ? zero.q : F().q";
 function follow() {
   let n;
   try { n = inApp(SHOWN); takeMadeUp(); share_(); } catch { return; }  // still loading
   if (n !== q) {
+    // Finished in the game, not left with the arrows: its answer and comment are still to be read out.
+    was = n === q + 1 && inApp("F().log.at(-1)?.type") !== 'goto' ? q : null;
+    drawWas();
     q = n;
     show();
   }
@@ -151,6 +190,12 @@ document.addEventListener('click', (e) => {
   else if (d.theme) { drawn = ''; original?.forget(); goTo(+d.theme * 5); }
   else if (d.i && !String(getSelection())) { const at = played.indexOf(+d.t); if (at >= 0) goTo(at * 5 + +d.i); }
   if (b.tagName === 'BUTTON') b.blur();
+});
+const setOnly = (on) => { chosen = on ? 'one' : 'theme'; drawn = ''; show(); };
+$('#only').addEventListener('change', (e) => {
+  setOnly(e.target.checked);
+  try { localStorage.setItem('kirjuri-pack-one', e.target.checked ? 'yes' : 'no'); } catch { /* until the page is closed */ }
+  e.target.blur();  // the space bar belongs to the fight
 });
 // The hotkeys of the fight work wherever the last click was.
 document.addEventListener('keydown', (e) => {
@@ -187,10 +232,10 @@ grip.addEventListener('dblclick', () => { setShare(LEFT); keepShare(); original?
 const TOP = 55, LEAST_PART = 150, hgrip = $('#hgrip'), pane = $('#pane');
 let topShare = TOP;
 try { topShare = +localStorage.getItem('kirjuri-pack-top') || TOP; } catch { /* the usual one */ }
-const setTop = (pc) => { topShare = pc; const h = pane.clientHeight - pane.querySelector('header').offsetHeight; pane.style.setProperty('--top', `${Math.round(Math.max(LEAST_PART, Math.min(h - LEAST_PART, h * pc / 100)))}px`); };
+const setTop = (pc) => { topShare = pc; const h = pane.clientHeight - pane.querySelector('header').offsetHeight; pane.style.setProperty('--top', `${Math.round(Math.max(LEAST_PART, Math.min(h - WAS - LEAST_PART, h * pc / 100)))}px`); fitWas(); };
 const keepTop = () => { try { localStorage.setItem('kirjuri-pack-top', topShare); } catch { /* until the page is closed */ } show(); };
 hgrip.addEventListener('pointerdown', (e) => { e.preventDefault(); hgrip.setPointerCapture(e.pointerId); app.classList.add('dragging', 'rows'); });
-hgrip.addEventListener('pointermove', (e) => { if (!app.classList.contains('rows')) return; const from = pane.querySelector('header').getBoundingClientRect().bottom; setTop((e.clientY - from) / (pane.getBoundingClientRect().bottom - from) * 100); });
+hgrip.addEventListener('pointermove', (e) => { if (!app.classList.contains('rows')) return; const from = pane.querySelector('header').getBoundingClientRect().bottom; setTop((e.clientY - from - WAS) / (pane.getBoundingClientRect().bottom - from) * 100); });
 for (const end of ['pointerup', 'pointercancel']) hgrip.addEventListener(end, () => { app.classList.remove('dragging', 'rows'); keepTop(); });
 hgrip.addEventListener('dblclick', () => { setTop(TOP); keepTop(); });
 setTop(topShare);
@@ -199,3 +244,4 @@ setShare(share);
 frame.addEventListener('load', () => { drawn = ''; sent = ''; follow(); });
 
 try { if (localStorage.getItem('kirjuri-pack-fold') === 'yes') fold(true, false); } catch { /* open */ }
+try { if (localStorage.getItem('kirjuri-pack-one') === 'yes') setOnly(true); } catch { /* the whole theme */ }

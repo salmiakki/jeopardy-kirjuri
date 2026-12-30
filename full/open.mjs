@@ -197,7 +197,7 @@ async function open(name, data, save = true) {
   show();
   if (save) await keep(name, copy);
 }
-function start() { played.length = 0; try { share_(); } catch { /* the fight is still loading */ } drawn = ''; show(); }
+function start() { played.length = 0; try { share_(); } catch { /* the fight is still loading */ } drawn = ''; was = null; drawWas(); show(); }
 async function closeFile() { original?.close(); original = null; PACK = { name: '', themes: [] }; start(); await forgetFile(); }
 $('#open').onclick = () => $('#file').click();
 $('#file').onchange = async (e) => { const f = e.target.files[0]; if (f) await open(f.name, await f.arrayBuffer()); e.target.value = ''; };

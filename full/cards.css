@@ -1,4 +1,4 @@
-/* A question with its answer. */
+/* A question with its answer: alone or in the list of the theme. */
 .reply { scrollbar-color: #55585e transparent; }
 .short { display: none; } .pane .reply .short { display: inline; } .pane .reply .long { display: none; }
 /* The answer comes right after the question, wherever that ends. When there is no room, the comment is cut first, then the question; the answer is always seen. */
@@ -23,7 +23,7 @@ body { --small: calc(var(--size) * .89); }
 .text .form { margin-top: .3em; color: var(--muted); } .text .form .l { color: #7d7c78; }
 .stack .big .form { position: relative; } .stack .big .form .l { position: absolute; left: calc(var(--col) * -1); } .stack .big .form .long { display: none; }
 /* The space after a label is a real one: it is selected and copied with the text */
-.pane .stack .l { white-space: pre; }
+.pane .stack .l, .was .l { white-space: pre; }
 /* In the list of the theme: the same cards one under another. The current one differs in colour only. */
 .pane .q { display: block; padding: .6em .7em .7em; margin-bottom: .5em; }
 .pane .q .stack { gap: 12px; } .pane .q .stack :is(.big, .reply) { flex: none; min-height: 0; overflow: visible; } .pane .q .stack .big { min-height: calc(var(--size) * 2.1); }
