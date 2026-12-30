@@ -355,3 +355,10 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 /* Small in the top bar: the word under the name, and the base in two words of the same width */
 .brand { display: inline-grid; line-height: 1.1; } .proto { margin: 0; padding: 0; border: 0; font-size: 11px; line-height: 1.1; }
 .links :is(.connected, .off) { min-width: 104px; }
+/* The zero rings like an alarm clock */
+.zero #clock { display: inline-block; animation: ring .6s .3s both; } @keyframes ring { 0%, 100% { transform: none; } 15%, 45%, 75% { transform: rotate(-11deg); } 30%, 60%, 90% { transform: rotate(11deg); } }
+/* After the zero: what is over, then what is next. The place for the second half is kept from the start. */
+.said, .said .then { display: inline-block; } .said { animation: come .25s both; } .said .then { animation: come-right .35s cubic-bezier(.2,.8,.2,1) both; } .said .later { visibility: hidden; animation: none; }
+.old-text { position: fixed; pointer-events: none; } .old-text .later { visibility: hidden; }
+@keyframes come { from { opacity: 0; } } @keyframes come-right { from { opacity: 0; transform: translateX(-14px); } }
+@media (prefers-reduced-motion: reduce) { .zero #clock, .said, .said .then { animation: none; } }

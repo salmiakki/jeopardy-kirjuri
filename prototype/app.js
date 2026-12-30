@@ -425,8 +425,10 @@ app.base = new (SIM ? Base : LiveBase)((e) => {
     if (e.type !== 'late') picked = null;
     if (e.type === 'buzz') { e.id = nextId++; app.lastBuzz = e.id; app.lastSeat = e.seat; }
     if (e.type === 'late') e.to = app.lastBuzz;
+    const q = f.q;
     f.log.push(e);
     replay(f);
+    if (e.type === 'timeout') Object.assign(zero, { f, q, next: f.q, until: ticks() + ZERO_MS, then: ticks() + ZERO_MS + FIRST_MS });
   }
   render();
 });
@@ -480,15 +482,19 @@ const ACTIONS = {
   pick: (d) => { picked = +d.id; },
   step: (d) => {
     const f = F(), by = +d.by;
+    turned.byHand = true;
     if (by > 0 && !target(f)) addMove({ type: 'next', over: null }); else setQuestion(f.q + by);
   },
   goto: (d) => {
-    const q = +d.q;
-    if (q !== F().q) setQuestion(q);
+    const f = F(), q = +d.q;
+    if (q === f.q) return;
+    turned.byHand = true;
+    setQuestion(q);
   },
   cut: () => { addMove({ type: 'cut' }); toast('Вопрос снят, очки за него убраны'); },
   undo: () => {
     const u = undo.pop();
+    turned.byHand = true;
     if (!u) return toast('Отменять нечего');
     if (u.event) u.f.log = u.f.log.filter((e) => e !== u.event);
     else if (u.themes) u.f.themes = u.themes;
@@ -596,7 +602,7 @@ function bigButton(key, f, text, kbds, attrs) {
     <span>${kbds.map((k) => `<kbd>${k}</kbd>`).join(' ')}</span></button>`;
 }
 function answersHtml(f) {
-  const value = target(f)?.value ?? VALUES[Math.min(f.q, size(f) - 1) % 5];
+  const value = target(f)?.value ?? VALUES[shownNow(f) % 5];
   return `<div class="answers">${mode(f) === 'timer' ? bigButton('stop', f, 'Сбросить', ['1'], 'data-act="stop" data-tip="Остановить отсчёт. Вопрос останется тем же."')
     : bigButton('start', f, 'START', ['1'], 'data-act="start"')}
     ${bigButton('ok', f, `Верно +${value}`, ['2'], 'data-act="mark" data-r="ok"')}
@@ -622,12 +628,39 @@ function doubtHtml(f) {
 
 function noteFor(f, a) {
   const b = before(f, a);
-  return (a.again ? 'На этот вопрос уже есть ответ этого игрока' : a.ms ? `${secs(a.ms)} после START` : '')
+  return (a.again ? 'На этот вопрос уже есть ответ этого игрока' : '')
     + (b ? ` <button data-act="pick" data-id="${b.id}">До этого без отметки: ${esc(shortName(f, b.seat))}</button>` : '');
 }
 
 // Who pressed after the one who answers and how much later, in the order of pressing. The place is kept while it is empty.
 const latesHtml = (a) => `<div class="lates">${(a.late || []).map((x) => `<i>P${x.seat + 1}</i><span>${esc(shortName(F(), x.seat))}</span><b>${behind(x.behind)}</b>`).join('')}</div>`;
+
+// The question has changed by itself: said beside it for a few seconds; after "time is up"
+// until the next START, press or change of question, also when the base has already cleared its screen.
+// When the time is up the zero stays for a moment and rings like an alarm clock. Then it is said for which
+// question the time is up, and a little later the next one is shown: two pieces of news, one after the other.
+const ZERO_MS = 1000, FIRST_MS = 700, zero = { f: null, q: null, next: null, until: 0, then: 0 };
+const ticks = () => (SIM ? clock : performance.now());
+const timeIsUp = (f) => zero.f === f && zero.next === f.q && app.base.state === 'timeout';
+const zeroOn = (f) => timeIsUp(f) && ticks() < zero.until;
+const firstHalf = (f) => timeIsUp(f) && !zeroOn(f) && ticks() < zero.then && f.q !== zero.q && f.q < size(f);
+const shownNow = (f) => (zeroOn(f) || firstHalf(f) ? zero.q : Math.min(f.q, size(f) - 1));  // on the strip and on the buttons
+const NEWS_MS = 4000;
+const news = { f: null, q: null, was: null, withTimer: false, past: false, until: 0 };  // past: the time was up on another question
+const movedOn = () => news.withTimer || performance.now() < news.until;
+function noticeMove(f) {
+  const { state } = app.base;
+  if (state !== 'timeout') news.past = false;  // that timer is over
+  if (state === 'running' || state === 'answering') news.withTimer = false;
+  if (state === 'running') news.until = 0;
+  if (news.f === f && news.q === f.q) return;
+  const itself = news.f === f && !turned.byHand;
+  Object.assign(news, { f, q: f.q, was: news.q, withTimer: itself && app.base.state === 'timeout', past: !itself && app.base.state === 'timeout', until: 0 });
+  if (!itself || news.withTimer) return;
+  news.until = performance.now() + NEWS_MS;
+  clearTimeout(news.timer);
+  news.timer = setTimeout(render, NEWS_MS + 20);
+}
 
 const themeName = (q) => `Тема ${Math.floor(q / 5) + 1}`;
 function floorHtml(f) {
@@ -644,17 +677,20 @@ function floorHtml(f) {
     <div class="where ${mode(f)} ${onQuestion || mode(f) === 'idle' && isChosen('next', f) ? 'picking' : ''}" data-shown="${q}">${arrow('prev', -1, 'Предыдущий вопрос (Shift + ←)', !q)}
     <span><b><i class="num"><i>${VALUES[q % 5]}</i></i></b><em class="tape" style="--at:${q % 5}" aria-hidden="true"><i></i>${VALUES.map((v, i) => `<u class="${i === q % 5 ? 'now' : ''}" data-act="goto" data-q="${q - q % 5 + i}">${v}</u>`).join('')}</em></span>${arrow('next', 1, 'Следующий вопрос (Shift + →)')}</div>`;
   if (big) return bar('p', seatStyle(a.seat), where(a.q), `<i class="who-no">P${a.seat + 1}</i><span class="who-name">${esc(f.seats[a.seat])}</span>`, noteFor(f, a)) + answersHtml(f);
+  if (zeroOn(f)) return bar('running zero', '', where(shownNow(f)), '<span id="clock"></span>', '') + answersHtml(f);
   if (over && !a) {
     return bar('', '', '', 'Вопросы закончились', '', `<div class="idle"><button class="primary" data-act="finish">Завершить бой</button>
       <button data-act="themes" data-step="1">Ещё одна тема</button></div>`);
   }
-  const running = state === 'running';
-  const title = running ? '<span id="clock"></span>' : state === 'timeout' ? 'Время вышло' : f.started ? '' : 'Бой не начался';
+  const running = state === 'running', first = firstHalf(f);
+  // The number is that of the question whose time is up; the new one is shown on the left.
+  const timeUp = news.withTimer || state === 'timeout' && !news.past, moved = movedOn();
+  const title = running ? '<span id="clock"></span>' : timeUp ? (moved ? `<span class="said">За ${VALUES[news.was % 5]} время вышло. <span class="then ${first ? 'later' : ''}">${f.q % 5 ? 'Следующий…' : 'Новая тема'}</span></span>` : '<span class="said">Время вышло</span>') : !moved ? '' : f.q % 5 ? 'Следующий вопрос' : 'Новая тема';
   let note = '';
   if (a) {
     note = `<i class="tag" ${seatStyle(a.seat)}>${esc(shortName(f, a.seat))}</i> ещё не отмечен`;
   }
-  return bar(running ? 'running' : '', '', where(Math.min(f.q, size(f) - 1)), title, note) + answersHtml(f);
+  return bar(running ? 'running' : '', '', where(shownNow(f)), title, note) + answersHtml(f);
 }
 
 // The score sheet: a row per player, a column per question, as many themes side by side as fit.
@@ -894,7 +930,10 @@ function renderFight() {
   const small = (act, text, key = '') => `<button class="quiet" data-act="${act}" data-tip="${TIPS[act]}" aria-label="${text}" ${act === 'undo' && !undo.length ? 'disabled' : ''}>${icon(act)}<span>${text}</span>${key && ` <kbd>${key}</kbd>`}</button>`;
   part('#fhead', `<h1>${f.n} бой</h1>${f.status === 'done' ? '' : small('edit', 'Имена и номер')
     + (f.log.length ? small('undo', 'Отменить', 'U') + small('cut', 'Снять вопрос', 'X') : '')}${doubtHtml(f)}`);  // the fight is finished from the bar, after the last question
+  noticeMove(f);
+  const said = app.base.state === 'running' && !still.matches ? $('.floor .said') : null, left = said && copyOf(said);
   part('#floor', floorHtml(f));
+  if (left) giveWay(left);
   part('#seats', seatsHtml(f));
   part('#board', boardHtml(f));
   roll(f);
@@ -904,11 +943,11 @@ function renderFight() {
   showClock();
 }
 // Another question: its value slides over, the next one comes from the right. In a wide window there are all five instead, and the mark moves (.tape).
-const turned = { f: null, q: null, light: null };
+const turned = { f: null, q: null, byHand: false, light: null };
 function turn(f) {
   const el = $('.floor .where'), q = el ? +el.dataset.shown : null, { f: before, q: was } = turned;
   if (q === null) return;  // not on the screen now
-  Object.assign(turned, { f, q });
+  Object.assign(turned, { f, q, byHand: false });
   if (before === f && was === q) return;
   delete el.querySelector('.num i').dataset.was;
   delete $('.theme .num i').dataset.was;
@@ -937,6 +976,20 @@ function newRow(tape, at, ahead) {
   const how = { id: 'row', duration: 450, easing: 'cubic-bezier(.3,.7,.2,1)' }, to = ahead ? 100 : -100;
   tape.animate([side(to), side(0)], how);
   copy.animate([side(0), side(-to)], { ...how, fill: 'forwards' }).onfinish = () => old.remove();
+}
+// START: the text goes out and the first digit comes up in its place. The text that goes out is a copy above the page;
+// the next drawing of the panel removes it, so a name is never covered.
+function copyOf(el) {
+  const { left, top, width } = el.getBoundingClientRect(), { color, fontSize, fontWeight, lineHeight } = getComputedStyle(el), copy = el.cloneNode(true);
+  Object.assign(copy.style, { left: `${left}px`, top: `${top}px`, width: `${Math.ceil(width) + 1}px`, color, fontSize, fontWeight, lineHeight });
+  copy.className = 'old-text';
+  copy.setAttribute('aria-hidden', 'true');
+  return copy;
+}
+function giveWay(copy) {
+  $('.floor').append(copy);
+  copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 100, fill: 'forwards' }).onfinish = () => copy.remove();
+  $('#clock')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], 200);
 }
 // Shows the way from one value to another.
 function slide(el, was, q) {
@@ -978,9 +1031,11 @@ function roll(f) {
 }
 let ticked = null;  // the second shown last
 function showClock() {
-  const el = app.base.state === 'running' ? $('#clock') : null;
+  const rings = zeroOn(F());
+  if (!rings && $('.floor.zero') || !firstHalf(F()) && $('.floor .later')) return render();
+  const el = rings || app.base.state === 'running' ? $('#clock') : null;
   if (!el) return void (ticked = null);
-  const n = String(Math.max(1, Math.ceil(app.base.left / 1000)));
+  const n = rings ? '0' : String(Math.max(1, Math.ceil(app.base.left / 1000)));
   if (el.textContent === n) return;
   if (!el.firstElementChild) el.innerHTML = '<i class="num"><i></i></i>';
   const digit = el.querySelector('.num i');
