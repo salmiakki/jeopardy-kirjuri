@@ -61,7 +61,6 @@ main { flex: 1; padding: 24px; width: 100%; max-width: 1360px; margin: 0 auto; }
 .answers .chosen { background: var(--a); color: #07131f; box-shadow: 0 0 0 4px var(--bg), 0 0 0 8px var(--text); }
 /* While a table cell or another control has the keyboard, the big buttons show that they do not. */
 body:has(.c:focus, button:focus-visible) .answers .chosen { background: var(--panel); color: var(--a); box-shadow: none; }
-body:has(.c:focus, button:focus-visible) .answers .chosen .enter { display: none; }
 .floor > .idle { display: flex; gap: 8px; }
 .floor .idle button:not(.primary) { background: rgb(0 0 0 / .28); }
 

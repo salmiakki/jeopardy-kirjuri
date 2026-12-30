@@ -304,9 +304,9 @@ function mark(result) {
 }
 
 // The big buttons. Left and right arrows only move the choice, Enter presses the chosen one.
-const CHOICES = { answer: ['ok', 'no', 'reset', 'maybe'], again: ['next', 'reset'], timer: ['stop'], idle: ['prev', 'next', 'start'] };
-// The row: START, which is the reset while the timer runs, then the four answers, always the same. The digits 1-4 always mean the answers.
-const PLACES = ['ok', 'no', 'reset', 'maybe'];
+const CHOICES = { answer: ['ok', 'no', 'reset', 'maybe'], again: ['next', 'reset'], timer: ['stop'], idle: ['next', 'start'] };
+// The row: START, which is the reset while the timer runs, then the four answers, always the same. The digits 1-5 press them by place.
+const PLACES = ['start', 'ok', 'no', 'reset', 'maybe'];
 let choice = 0;
 // Up from the big buttons: the arrows change the question until Down, Enter or Escape.
 let onQuestion = false, lastTarget;
@@ -357,11 +357,10 @@ function questionKey(code) {
 const mode = (f = F()) => (target(f) ? (target(f).again ? 'again' : 'answer') : app.base.state === 'running' ? 'timer' : 'idle');
 function allowed(name, f = F()) {
   const m = mode(f);
-  if (name === 'prev') return f.q > 0;
-  if (name === 'next') return f.q < size(f);
+  if (name === 'next') return f.q < size(f) && m === 'again';  // otherwise the question is changed with the arrows beside it
   return name === 'start' ? m === 'idle' : name === 'stop' ? m === 'timer' : name === 'reset' ? Boolean(target(f)) : m === 'answer';
 }
-const usual = (f) => ({ answer: 0, again: 1, timer: 0, idle: 2 }[mode(f)]);
+const usual = (f) => ({ answer: 0, again: 1, timer: 0, idle: 1 }[mode(f)]);
 function moveChoice(step) {
   const names = CHOICES[mode()];
   let i = choice + step;
@@ -374,14 +373,15 @@ function confirmChoice() {
   // A second Enter right after a mark must not start the timer.
   if (!target(f) && performance.now() - targetAt < 2 * GUARD_MS) return;
   if (['ok', 'no', 'maybe'].includes(name)) mark(name);
-  else if (name === 'prev' || name === 'next') ACTIONS.step({ by: name === 'next' ? 1 : -1 });
+  else if (name === 'next') ACTIONS.step({ by: 1 });
   else ACTIONS[name]();
 }
 
 // Digits press the big buttons by their place, from left to right.
 function pressButton(i) {
-  const name = PLACES[i];
+  const name = i === 0 && mode() === 'timer' ? 'stop' : PLACES[i];
   if (!name || !allowed(name) || document.activeElement?.matches('.c')) return;
+  if (i === 0) return ACTIONS[name]();
   choice = CHOICES[mode()].indexOf(name);
   confirmChoice();
 }
@@ -592,22 +592,22 @@ function bigButton(key, f, text, kbds, attrs) {
   // Not available without a base that takes commands: marked, can be pressed, and a toast says so.
   if (off) return `<button class="${key} todo" ${attrs.replace(/ data-tip="[^"]*"/, '')} data-fast><b>${icon(key)}${text}</b><span><kbd>${kbds[0]}</kbd> 🔧 с пульта</span></button>`;
   return `<button class="${key} ${chosen ? 'chosen' : ''}" ${attrs} data-fast ${allowed(key, f) ? '' : 'disabled'}><b>${icon(key)}${text}</b>
-    <span>${kbds.map((k) => `<kbd>${k}</kbd>`).join(' ')}${chosen ? ' <kbd class="enter">Enter</kbd> <kbd class="enter">Пробел</kbd>' : ''}</span></button>`;
+    <span>${kbds.map((k) => `<kbd>${k}</kbd>`).join(' ')}</span></button>`;
 }
 function answersHtml(f) {
   const value = target(f)?.value ?? VALUES[Math.min(f.q, size(f) - 1) % 5];
-  return `<div class="answers">${mode(f) === 'timer' ? bigButton('stop', f, 'Сбросить', ['R'], 'data-act="stop" data-tip="Остановить отсчёт. Вопрос останется тем же."')
-    : bigButton('start', f, 'START', ['S'], 'data-act="start"')}
-    ${bigButton('ok', f, `Верно +${value}`, ['1', '+'], 'data-act="mark" data-r="ok"')}
-    ${bigButton('no', f, `Неверно −${value}`, ['2', '−'], 'data-act="mark" data-r="no"')}
-    ${bigButton('reset', f, 'Ой', ['3'], 'data-act="reset" data-tip="Это был не ответ. Нажатие не считается, вопрос останется тем же."')}
-    ${bigButton('maybe', f, 'Пока минус', ['4', 'M'], 'data-act="mark" data-r="maybe" data-tip="Ведущий не уверен. Пока считается минусом, решение можно принять позже: напоминание останется наверху."')}</div>${locked('start') ? remoteOnly() : ''}`;
+  return `<div class="answers">${mode(f) === 'timer' ? bigButton('stop', f, 'Сбросить', ['1'], 'data-act="stop" data-tip="Остановить отсчёт. Вопрос останется тем же."')
+    : bigButton('start', f, 'START', ['1'], 'data-act="start"')}
+    ${bigButton('ok', f, `Верно +${value}`, ['2'], 'data-act="mark" data-r="ok"')}
+    ${bigButton('no', f, `Неверно −${value}`, ['3'], 'data-act="mark" data-r="no"')}
+    ${bigButton('reset', f, 'Ой', ['4'], 'data-act="reset" data-tip="Это был не ответ. Нажатие не считается, вопрос останется тем же."')}
+    ${bigButton('maybe', f, 'Пока −', ['5'], 'data-act="mark" data-r="maybe" aria-label="Пока минус" data-tip="Пока минус: ведущий не уверен. Пока считается минусом, решение можно принять позже: напоминание останется наверху."')}</div>${locked('start') ? remoteOnly() : ''}`;
 }
 // Beside the name: the way out when the same player answers twice.
 function barButton(f) {
   if (mode(f) !== 'again') return '';
   const q = f.q + 1, text = q < size(f) ? `Это уже ${q % 5 ? '' : `тема ${q / 5 + 1}, `}${VALUES[q % 5]}` : 'Это уже конец';
-  return `<div class="answers side">${bigButton('next', f, text, ['Shift', '→'], 'data-act="step" data-by="1"')}</div>`;
+  return `<div class="answers side">${bigButton('next', f, text, [], 'data-act="step" data-by="1"')}</div>`;
 }
 
 // The oldest minus that is still to be decided.
@@ -636,8 +636,8 @@ function floorHtml(f) {
       <button data-act="view" data-v="setup">Следующий бой</button><button data-act="reopen">Вернуться к правке</button></div>`);
   }
   const a = target(f), big = a && (a.id === f.fresh || a.id === picked), state = app.base.state, over = f.q >= size(f);
-  const where = (q) => `<div class="where ${mode(f)} ${onQuestion ? 'picking' : ''}"><button class="${mode(f) === 'idle' && isChosen('prev', f) ? 'chosen' : ''}" data-act="step" data-by="-1" ${q ? '' : 'disabled'} title="Предыдущий вопрос (Shift + ←)" aria-label="Предыдущий вопрос">${icon('prev')}</button>
-    <span>Тема ${Math.floor(q / 5) + 1}<b>${VALUES[q % 5]}</b><kbd>${onQuestion ? '←' : '↑'}</kbd>${onQuestion ? '<kbd>→</kbd>' : ''}</span><button class="${mode(f) === 'idle' && isChosen('next', f) ? 'chosen' : ''}" data-act="step" data-by="1" title="Следующий вопрос (Shift + →)" aria-label="Следующий вопрос">${icon('next')}</button></div>`;
+  const where = (q) => `<div class="where ${mode(f)} ${onQuestion ? 'picking' : ''}"><button data-act="step" data-by="-1" ${q ? '' : 'disabled'} title="Предыдущий вопрос (Shift + ←)" aria-label="Предыдущий вопрос">${icon('prev')}</button>
+    <span>Тема ${Math.floor(q / 5) + 1}<b>${VALUES[q % 5]}</b><kbd>${onQuestion ? '←' : '↑'}</kbd>${onQuestion ? '<kbd>→</kbd>' : ''}</span><button data-act="step" data-by="1" title="Следующий вопрос (Shift + →)" aria-label="Следующий вопрос">${icon('next')}</button></div>`;
   if (big) return bar('p', seatStyle(a.seat), where(a.q), `<i class="who-no">P${a.seat + 1}</i><span class="who-name">${esc(f.seats[a.seat])}</span>`, noteFor(f, a)) + answersHtml(f);
   if (over && !a) {
     return bar('', '', '', 'Вопросы закончились', '', `<div class="idle"><button class="primary" data-act="finish">Завершить бой</button>
@@ -1024,9 +1024,9 @@ document.addEventListener('keydown', (e) => {
   // On the other pages the browser scrolls by the arrows itself, but not by letters.
   if (view !== 'fight' && !typing && HJKL[e.code] && /Up|Down/.test(code) && !e.metaKey && !e.ctrlKey && !e.altKey) return scrollBy(0, code === 'ArrowDown' ? 60 : -60);
   if (view !== 'fight' || typing || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-  const n = /^(Digit|Numpad)[1-4]$/.test(code) ? code.at(-1) - 1 : -1;
-  // Shift + digit records a player's press by hand.
-  const run = n >= 0 ? () => (e.shiftKey ? SIM && app.base.press(n) : pressButton(n)) : KEYS[code] || KEYS[code.replace('Numpad', 'Digit')];
+  const n = /^(Digit|Numpad)[1-5]$/.test(code) ? code.at(-1) - 1 : -1;
+  // Shift + digit is the button of a player, only in the emulation.
+  const run = n >= 0 ? () => (e.shiftKey ? SIM && n < 4 && app.base.press(n) : pressButton(n)) : KEYS[code] || KEYS[code.replace('Numpad', 'Digit')];
   if (!run) return;
   if (!f || f.status === 'done') return;
   e.preventDefault();
