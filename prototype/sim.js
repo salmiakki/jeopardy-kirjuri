@@ -149,7 +149,27 @@ class Room {
     this.options = { speed: 1, strays: 'few', wrong: 'usual', marks: 'auto', sound: 'yes', log: 2 };
     this.clear();
   }
-  clear() { mouth.hush(); this.used = new Set(); this.tasks = []; this.lines = []; this.truth = new Map(); this.playing = false; this.finished = false; this.replying = null; this.deciding = null; this.doubts = []; this.calls = []; this.q = 0; this.lapsed = false; this.wish = null; this.again = false; }
+  clear() { mouth.hush(); this.tasks = []; this.lines = []; this.truth = new Map(); this.playing = false; this.finished = false; this.replying = null; this.deciding = null; this.doubts = []; this.calls = []; this.q = 0; this.lapsed = false; this.wish = null; this.again = false; }
+  // The themes belong to the fight, so whoever shows them beside it sees what the host is going to read.
+  themesOf(fight) {
+    if (this.made?.fight !== fight) this.made = { fight, themes: [], used: new Set() };
+    return this.made;
+  }
+  // The next theme: from the opened pack, if the page around has one, otherwise a made-up one.
+  themeAt(t) {
+    const pack = globalThis.THEMES?.[t];
+    if (pack?.questions?.length === 5) {
+      if (this.packed?.pack !== pack) {
+        // Wrong answers are the other answers of the theme, then something quite different.
+        const words = [...pack.questions, ...Questions.theme().questions].map((x) => x.answer);
+        this.packed = { pack, title: pack.short, questions: pack.questions.map((x) => ({ ...x, wrong: [...new Set(words)].filter((w) => w !== x.answer) })) };
+      }
+      return this.packed;
+    }
+    const { themes, used } = this.themesOf(this.fight);
+    while (themes.length <= t) themes.push(Questions.theme(used));
+    return themes[t];
+  }
   // Where several press or nobody does, a stray press would only confuse: there are none until another choice.
   repeat(loop) {
     const { options } = this, alone = loop === 'many' || loop === 'timeout';
@@ -333,12 +353,12 @@ class Room {
       }
       yield* this.scoreTime();
       if (this.q % 5 === 0) {
-        this.theme = Questions.theme(this.used);
-        const text = `Тема ${this.q / 5 + 1}. ${this.theme.title.replace(/\.$/, '')}.`;  // a title may end with an initial
+        const text = `Тема ${this.q / 5 + 1}. ${this.themeAt(this.q / 5).title.replace(/\.$/, '')}.`;  // a title may end with an initial
         this.tell('host', text);
         yield between(2500, 4500);
         yield quiet;
       }
+      this.theme = this.themeAt(Math.floor(this.q / 5));  // another file may have been opened meanwhile
       yield* this.question(VALUES[this.q % 5]);
       yield* this.sortOut();
       if (this.loop === 'theme' && !this.skipping && this.q > this.skipTo) { yield 3000; this.again = true; yield () => false; }  // begins once more
@@ -550,4 +570,12 @@ class Room {
     if (this.app.base.state === 'answering') this.byHost('reset');
     yield between(800, 1600);
   }
+}
+
+// What the emulator is going to read in the fight on the screen: for a page that shows the questions beside it.
+function emulated() {
+  if (!SIM) return null;
+  const f = F(), { themes, used } = room.themesOf(f);
+  while (themes.length < f.themes) themes.push(Questions.theme(used));
+  return themes;
 }
