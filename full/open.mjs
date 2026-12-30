@@ -33,7 +33,7 @@ function viewer(pages, lines, found, extra) {
     }
     return out;
   };
-  return {
+  const self = {
     ...extra, pages,
     place(t, i) {
       pages.querySelectorAll('.mark').forEach((x) => x.remove());
@@ -55,7 +55,31 @@ function viewer(pages, lines, found, extra) {
       was = t;
     },
     forget() { was = null; },
+    // Hidden answers: what has not been played yet is blurred in the document too. All of it below the current question,
+    // the unplayed ones above, and the answer of the current one until somebody presses.
+    cover(t, i, hide, isOpen) {
+      pages.querySelectorAll('.cover').forEach((x) => x.remove());
+      const now = found.spans[t]?.[i];
+      if (hide === 'no' || !now) return;
+      const put = (top, bottom, kind = '') => { for (let y = top; y < bottom; y += 900) { const c = document.createElement('div'); c.className = `cover ${kind}`; c.style.top = `${y}px`; c.style.height = `${Math.min(900, bottom - y)}px`; pages.append(c); } };
+      const all = rects(now.from, now.to);
+      if (!all.length) return;
+      const end = all.at(-1).bottom + 2;
+      put(end, pages.scrollHeight);
+      if (hide === 'all') {
+        const text = lines.slice(now.from, now.to).map((l) => clean(l.text).toLowerCase()), key = clean(now.answer || '').toLowerCase().slice(0, 12);
+        let k = text.findIndex((s) => /^ответы?\s*[:.–—-]/.test(s));
+        if (k < 0 && key) k = text.findLastIndex((s) => s.includes(key));
+        const at = k < 0 ? null : rects(now.from + k, now.to)[0];
+        if (at) put(at.top - 1, end, 'now');
+      }
+      found.spans.forEach((row, a) => row.forEach((x, b) => {
+        if (!x || x.from >= now.from || isOpen(a, b)) return;
+        for (const r of rects(x.from, x.to)) put(r.top - 1, r.bottom + 2);
+      }));
+    },
   };
+  return self;
 }
 
 async function openPdf(name, data) {

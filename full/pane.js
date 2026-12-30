@@ -8,6 +8,8 @@ const inApp = (code) => frame.contentWindow.eval(code);
 let chosen = 'theme', mode = 'both', sizePx = 18, q = 0, drawn = '';
 // Which theme of the pack is played as which theme of the fight.
 const played = [];
+const opened = new Set(), begun = new Set(), homes = new Map();  // questions of the pack whose answer is open; those the time was started on; the question each press was made on
+let packOf = null;
 const themeOf = (n) => played[Math.floor(n / 5)] ?? null;
 
 const placeIn = (t) => t + 1;  // its number in the file
@@ -22,12 +24,20 @@ const SHORT = new RegExp([
 const bare = (s) => { const t = String(s ?? '').trim(); const cut = t.replace(/(?<!\.)\.{1,2}$/, '').trimEnd(); return SHORT.test(cut) ? t : cut; };  // two are a slip, three are meant
 const fields = (x) => x.slice(0, 7).map((s, i) => esc([1, 2, 5, 6].includes(i) ? bare(s) : s));
 const dot = (s) => (/[.!?»]$/.test(s) && !/»$/.test(s) ? s : `${s}.`);
-// The form is what the players have to name: a part of the question, so it stands with it.
+// Stands blurred in place of a hidden text. Its length says nothing about the real one, and it is the same each time.
+const NOISE = 'мягкая булка ещё тёплая и чай с лимоном на столе у окна';
+function fake(real, lengths) {
+  let n = 0;
+  for (const c of real) n = (n * 31 + c.charCodeAt(0)) % 9973;
+  const fit = lengths.filter((l) => Math.abs(l - real.length) > 3);
+  return `<i class="fake" aria-hidden="true">${NOISE.slice(n % 7, n % 7 + fit[n % fit.length]).trim()}</i>`;
+}
+// The form is what the players have to name: a part of the question, so it is never hidden.
 const parts = (x) => { const [ask, answer, also, comment, host, form, reject] = fields(x), pic = x[8], author = esc(x[9]); return { ask, form: (pic ? '<p class="host pic">В вопросе картинка, она в исходнике.</p>' : '') + (form ? `<p class="form"><span class="l">Форма: </span><span>${form}</span></p>` : ''), host: host ? `<p class="host">Ведущему: ${dot(host)}</p>` : '',
-  ans: `<p class="ans"><span class="l">Ответ: </span><b>${answer}</b></p>`, more: `${also ? `<p class="more also"><span class="l">Зачёт: </span><span>${also}</span></p>` : ''}${reject ? `<p class="more also"><span class="l"><span class="long">Незачёт:</span><span class="short">Незач.:</span> </span><span>${reject}</span></p>` : ''}${comment ? `<p class="more com"><span class="l"><span class="long">Комментарий:</span><span class="short">Комм.:</span> </span><span>${dot(comment)}</span></p>` : ''}${author ? `<p class="more by"><span class="l">Автор: </span><span>${dot(author)}</span></p>` : ''}` }; };
+  ans: `<p class="ans"><span class="l">Ответ: </span>${fake(answer, [7, 11, 15, 19])}<b>${answer}</b></p>`, more: `${also ? `<p class="more also"><span class="l">Зачёт: </span>${fake(also, [9, 14, 19, 24])}<span>${also}</span></p>` : ''}${reject ? `<p class="more also"><span class="l"><span class="long">Незачёт:</span><span class="short">Незач.:</span> </span>${fake(reject, [9, 14, 19, 24])}<span>${reject}</span></p>` : ''}${comment ? `<p class="more com"><span class="l"><span class="long">Комментарий:</span><span class="short">Комм.:</span> </span>${fake(comment, [22, 28, 34, 40])}<span>${dot(comment)}</span></p>` : ''}${author ? `<p class="more by"><span class="l">Автор: </span>${fake(author, [9, 14, 19, 24])}<span>${dot(author)}</span></p>` : ''}` }; };
 const prevHtml = () => `<div class="prev"><p>${esc(brief(PACK.themes[themeOf(was)][0]))}</p>${articleHtml(themeOf(was), was % 5)}</div>`;
 // One and the same card alone and in the list of the theme.
-const articleHtml = (t, i) => `<article class="q" data-t="${t}" data-i="${i}">${oneHtml(t, i)}</article>`;
+const articleHtml = (t, i) => `<article class="q${opened.has(`${t}.${i}`) ? ' open' : ''}" data-t="${t}" data-i="${i}">${oneHtml(t, i)}</article>`;
 const themeHtml = (t) => PACK.themes[t][1].map((_, i) => articleHtml(t, i)).join('');
 function oneHtml(t, i) {
   const p = parts(PACK.themes[t][1][i]);
@@ -72,8 +82,8 @@ function show() {
   if (!now) { fitWas(); if (fresh) text.scrollTop = 0; return; }
   before?.classList.remove('cur');
   now.classList.add('cur');
-  fitWas();  // measures, so only after the mark
-  if (fresh) text.scrollTop = 0;
+  fitWas();  // measures, so only after the mark: an answer that is to be hidden must not be drawn even once
+  if (fresh) text.scrollTop = 0;  // only now: until the question is marked, a layout would show its answer for a moment
   // Another theme starts at the top; within a theme the text moves only if the question is not fully seen.
   const box = text.getBoundingClientRect(), r = now.getBoundingClientRect();
   // The question before stays in sight too: all of it, or at least its answer, if there is room for that.
@@ -114,6 +124,7 @@ function takeMadeUp() {
   if (now !== madeUp) { played.length = 0; was = null; }
   madeUp = now; madeUpThemes = now?.length ?? 0;
   const next = { name: now ? 'Вопросы эмулятора' : '', themes: (now || []).map((t) => [t.title, t.questions.map((x) => [x.text, x.answer, '', '', '']), '']) };
+  if (packOf === PACK) packOf = next;  // one more theme: what has been opened stays open
   PACK = next; drawn = '';
 }
 function share_() {
@@ -166,17 +177,39 @@ function follow() {
   if (n !== q) {
     // Finished in the game, not left with the arrows: its answer and comment are still to be read out.
     was = n === q + 1 && inApp("F().log.at(-1)?.type") !== 'goto' ? q : null;
+    // An arrow forward may also mean «nobody knew»: only if the time was started on that question. Leafing opens nothing,
+    // and with a press that has no mark yet the fight is only ever moved by hand.
+    const leafed = was !== null && inApp("Boolean(target(F())) || (({ type, ended }) => type === 'next' && ended === undefined)(F().log.at(-1) ?? {})") && !begun.has(keyOf(was));
+    if (was !== null && !leafed) opened.add(keyOf(was));
+    if (hiding && was !== null && !opened.has(keyOf(was))) was = null;
     drawWas();
     q = n;
+    light();  // before the question is drawn: its answer must not flash
     show();
   }
   if (!drawn) show();
   light();
 }
 // The answer is quiet while the question is read and lights up when it is needed: somebody has pressed, or the time is up and the fight has stayed on this question.
+// It can also be hidden until then, so that the host plays along. It opens only for a question somebody has pressed on or whose time is up,
+// and stays open there. Going through the questions with the arrows opens nothing, also when a press without a mark goes along.
+let hiding = false, fight = null, covered = '';
+const keyOf = (n) => `${themeOf(n)}.${n % 5}`;
 function light() {
+  const f = inApp('F()'), a = inApp('target(F())'), here = a?.q === f.q;
+  if (fight !== f || packOf !== PACK) { fight = f; packOf = PACK; opened.clear(); begun.clear(); homes.clear(); }
+  if (inApp('app.base.state') === 'running') begun.add(keyOf(q));
+  if (here && !homes.has(a.id)) homes.set(a.id, f.q);
   const out = inApp(`zeroOn(F()) || (${SHOWN}) !== F().q || app.base.state === 'timeout' && F().log.at(-1)?.type === 'timeout' && F().log.at(-1).stay`);
-  text.classList.toggle('lit', Boolean(out || inApp('target(F())')?.q === inApp('F().q')));
+  text.classList.toggle('lit', Boolean(here || out));
+  if (out || here && homes.get(a.id) === q) opened.add(keyOf(q));
+  document.body.dataset.hide = !hiding ? 'no' : opened.has(keyOf(q)) ? 'later' : 'all';
+  const paper = $('#original');
+  if (original && !paper.hidden) {
+    const now = [q, themeOf(q), document.body.dataset.hide, opened.size, PACK.themes.length, paper.scrollHeight, paper.clientWidth, paper.firstChild?.childElementCount > 0].join();
+    if (covered !== now) { original.cover(themeOf(q), q % 5, document.body.dataset.hide, (t, i) => opened.has(`${t}.${i}`)); covered = now; }
+  } else covered = '';
+  for (const x of text.querySelectorAll('.q')) x.classList.toggle('open', opened.has(`${x.dataset.t}.${x.dataset.i}`));
 }
 setInterval(follow, 60);
 
@@ -191,6 +224,10 @@ document.addEventListener('click', (e) => {
   else if (d.i && !String(getSelection())) { const at = played.indexOf(+d.t); if (at >= 0) goTo(at * 5 + +d.i); }
   if (b.tagName === 'BUTTON') b.blur();
 });
+function setHiding(on) { hiding = on; opened.delete(keyOf(q)); if (on && was !== null && !opened.has(keyOf(was))) { was = null; drawWas(); } $('#hide').ariaPressed = on; }
+$('#hide').onclick = (e) => { setHiding(!hiding); try { localStorage.setItem('kirjuri-pack-hide', hiding ? 'yes' : 'no'); } catch { /* until the page is closed */ } light(); e.currentTarget.blur(); };
+try { setHiding(localStorage.getItem('kirjuri-pack-hide') === 'yes'); } catch { /* shown */ }
+$('#original').addEventListener('click', (e) => { if (document.body.dataset.hide === 'all' && (!document.body.classList.contains('source') || e.target.closest('.cover.now'))) { opened.add(keyOf(q)); light(); } });
 const setOnly = (on) => { chosen = on ? 'one' : 'theme'; drawn = ''; show(); };
 $('#only').addEventListener('change', (e) => {
   setOnly(e.target.checked);

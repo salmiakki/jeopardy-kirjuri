@@ -14,6 +14,18 @@
 /* Only the answer itself lights up, the rest is always quiet. */
 .text:not(.lit) .reply:not(:hover) :is(.ans, .ans b), .text:not(.lit) .q.cur:not(:hover) :is(.ans, .ans b) { color: #8f8e89; }
 .text .reply :is(.also, .also *, .com, .com *), .text .q.cur .more { color: var(--muted); }
+/* Hidden until somebody presses; pointing at the place shows it. Nothing moves. */
+#text :is(.ans b, .more > :last-child) { transition: color .15s, opacity .26s, filter .26s; }
+[data-hide=all] #text > .stack .reply:not(:hover) :is(.ans b, .more > :last-child), [data-hide]:not([data-hide=no]) #text .q:not(.open) .reply:not(:hover) :is(.ans b, .more > :last-child) { visibility: hidden; opacity: 0; filter: blur(6px); transition: opacity .2s, filter .2s, visibility 0s .2s; }
+.fake { position: absolute; visibility: hidden; opacity: 0; font-style: normal; white-space: nowrap; filter: blur(1px); user-select: none; pointer-events: none; transition: opacity .2s, filter .26s, visibility 0s .26s; } .ans .fake { font-weight: 600; }
+[data-hide=all] .text > .stack .reply:not(:hover) .fake, [data-hide]:not([data-hide=no]) .q:not(.open) .reply:not(:hover) .fake { visibility: visible; opacity: .75; filter: blur(5px); transition: opacity .2s, filter .2s; }
+[data-hide=all].both .original { background: #2a2c2f; cursor: pointer; } .original > * { transition: opacity .26s; }
+/* The document closes at once: it is already moving to the next question. */
+[data-hide=all].both .original > * { visibility: hidden; opacity: 0; transition: none; }
+@media (prefers-reduced-motion: reduce) { #text *, .original > * { transition: none !important; } }
+[data-hide=all].both .original::before { content: "Документ закрыт до нажатия. Щёлкните, чтобы показать"; position: sticky; display: block; z-index: 2; top: 40%; left: 0; height: 0; color: var(--muted); font-size: 15px; text-align: center; }
+.pane .reply .fake { position: static; grid-area: 1 / 2; } .pane .reply p > :last-child { grid-area: 1 / 2; } .pane .reply .ans .fake { font-size: 1.2em; line-height: 1.35; }
+[data-hide=all].both .original { background: #2a2c2f; cursor: pointer; } [data-hide=all].both .original > * { visibility: hidden; }
 .pane .text .reply .l, .pane .text:not(.lit) .reply:not(:hover) p .l { color: #7d7c78; }
 /* Three sizes in all: the value, the question with its answer, and one small size for everything else. */
 body { --small: calc(var(--size) * .89); }

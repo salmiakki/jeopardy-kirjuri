@@ -95,6 +95,7 @@ p { margin: 0; }
 .was p { margin: 0; } .was .w { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .was b { font-weight: inherit; }
 .was .c { color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); overflow: hidden; }
 .was > div:hover { height: auto; min-height: calc(var(--was) - 1px); max-height: 50vh; overflow-y: auto; z-index: 3; border-top: 1px solid var(--line); } .was > div:hover .w { white-space: normal; } .was > div:hover .c { display: block; }
+.pane header #hide { flex: none; display: grid; place-items: center; width: 36px; padding: 0; margin-left: 0; color: var(--text); } #hide .slash { visibility: hidden; } #hide[aria-pressed=true] .slash { visibility: visible; }
 .both .was, .source .was { border-bottom: 1px solid var(--line); } .both .was > div, .source .was > div { inset: 0 0 auto; } .both .was > div:hover, .source .was > div:hover { border-top: 0; border-bottom: 1px solid var(--line); box-shadow: 0 8px 16px rgb(0 0 0 / .4); }
 .was .split .z { display: block; } .was .split .w { white-space: normal; } .was .measure .c { display: block; }
 /* The whole theme: the question before is right there in the text, no strip. The border below stays where it was. */
@@ -117,4 +118,6 @@ body { --was: 0px; }
 /* The line above the themes goes on from the one under the head of the fight */
 .pane header { row-gap: 4px; } .tabs { flex-basis: auto; width: calc(100% + 24px); margin: 0 -16px 0 -8px; padding: 8px 16px 3px 8px; border-top: 1px solid var(--line); max-height: 121px; }
 .only { display: grid; place-items: center; width: 36px; padding: 0; } .tools .sizes { margin-left: 6px; } .pane header .sizes button { padding: 0; width: 36px; }
+/* Not played yet: blurred in the document as well */
+.cover { position: absolute; left: 0; right: 0; z-index: 2; background: rgb(255 255 255 / .35); backdrop-filter: blur(9px); user-select: none; } .cover.now { cursor: pointer; }
 :root { color-scheme: dark; }

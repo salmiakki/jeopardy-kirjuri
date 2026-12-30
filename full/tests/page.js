@@ -3,7 +3,7 @@
   const wait = (ms) => new Promise((done) => setTimeout(done, ms)), until = async (is, what) => { for (let i = 0; i < 100; i++) { if (is()) return; await wait(50); } throw new Error(`waited in vain: ${what}`); };
   const bad = [], same = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`); };
   addEventListener('error', (e) => bad.push(e.message)); addEventListener('unhandledrejection', (e) => bad.push(String(e.reason)));
-  const sim = /[?&]sim\b/.test(location.search), fight = () => frame.contentWindow, app_ = (code) => fight().eval(code);
+  const sim = /[?&]sim\b/.test(location.search), fight = () => frame.contentWindow, app_ = (code) => fight().eval(code), seen = (el) => getComputedStyle(el).visibility !== 'hidden';
   try {
     await until(() => { try { return app_('Boolean(F() && app.base)') && globalThis.openPack; } catch { return false; } }, 'the fight and the left side');
     document.head.insertAdjacentHTML('beforeend', '<style>* { transition: none !important; }</style>');  // headless Chrome with virtual time does not move them
@@ -22,7 +22,7 @@
     zip.file('word/document.xml', `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${LINES.map((s) => `<w:p><w:r><w:t xml:space="preserve">${xml(s)}</w:t></w:r></w:p>`).join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000"/></w:sectPr></w:body></w:document>`);
     const data = await zip.generateAsync({ type: 'uint8array' });
     await openPack('made-up.docx', data, false);
-    document.querySelector('[data-mode=both]').click(); goTo(0); follow(); await wait(200);
+    document.querySelector('[data-mode=both]').click(); setHiding(false); goTo(0); follow(); await wait(200);
     same('themes of the file', PACK.themes.map((t) => t[0]), ['Кухонная. (Туве Чайникова)', 'Погодная. (Снусмумрик)']);
     const card = () => text.querySelector('.q.cur') || text;
     same('no full stop, stress mark kept', card().querySelector('.ans b').textContent, 'ча\u0301йник');
@@ -30,6 +30,13 @@
     same('for the emulator: without stress marks', fight().THEMES[0].questions[0], { text: 'В ЭТОМ ПРЕДМЕТЕ кипятят воду.', answer: 'чайник' });
     same('for the emulator: without the note to the host', fight().THEMES[0].questions[1].text, 'ЕЮ едят суп.');
     goTo(4); await wait(100); same('an abbreviation keeps its full stop', card().querySelector('.ans b').textContent, 'духовка и т. д.');
+    // Hidden answers: going through the questions opens nothing, neither in the text nor in the document.
+    goTo(0); setHiding(true); await wait(500);
+    same('hidden', seen(card().querySelector('.ans b')), false);
+    goTo(1); await wait(500); same('still hidden after an arrow', [...text.querySelectorAll('.q .ans b')].filter(seen).length, 0);
+    document.querySelector('[data-mode=source]').click(); await wait(300);
+    same('the document is covered below the question', Boolean(document.querySelector('#original .cover')), true);
+    setHiding(false); document.querySelector('[data-mode=parsed]').click(); await wait(100);
     document.querySelector('#close').click(); await wait(300);
     same('the file is closed', sim ? PACK.themes.length > 0 && !original : document.body.classList.contains('empty'), true);
   } catch (e) { bad.push(e.message); }
