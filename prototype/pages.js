@@ -12,7 +12,7 @@ let people = null;  // { name, fights, last, was: other spellings, forgotten }
 const regulars = () => people ??= SIM ? simPeople().map((name, i, all) => ({ name, fights: all.length - i })) : readStore(PEOPLE_STORE);
 const tidy = (s) => s.trim().replace(/\s+/g, ' ');
 const today = () => new Date().toLocaleDateString('ru', { day: '2-digit', month: '2-digit', year: 'numeric' });
-const newSet = (name = `Игра ${today()}`) => ({ name, players: [], away: [], ready: false, since: {}, next: null });
+const newSet = (name = `Игра ${today()}`) => ({ name, players: [], away: [], ready: false, since: {}, way: null, next: null });
 const regularOf = (name) => regulars().find((x) => [x.name, ...x.was || []].some((n) => sameName(n, name)));
 const isSample = (name) => WHOLE.includes(name) || firstFight().seats.includes(name);  // never among the usual ones
 function remember(name, fights = 0) {
@@ -48,9 +48,60 @@ function places(f) {
   return t.map((x) => t.filter((y) => y > x).length + (t.filter((y) => y === x).length + 1) / 2);
 }
 
+// Longest wait first; then whoever has played fewer fights in a row, then fewer fights in total.
+// Whoever has just come waits from that moment, not from the first fight.
+function turnOf(p, fights = past()) {
+  const plays = fights.map((f) => f.seats.includes(p)), n = plays.length, last = plays.lastIndexOf(true);
+  let streak = 0;
+  while (streak < n && plays[n - 1 - streak]) streak++;
+  const since = Math.max(last + 1, T.since[p] || 0);
+  return { wait: Math.max(0, n - since), streak: since > last + 1 ? 0 : streak, total: plays.filter(Boolean).length };
+}
+const queueOrder = () => present().map((p) => ({ p, ...turnOf(p) }))
+  .sort((a, b) => (a.streak > 0) - (b.streak > 0) || b.wait - a.wait || a.streak - b.streak || a.total - b.total).map((x) => x.p);
+const lastSeats = () => past().at(-1)?.seats || ['', '', '', ''];
+const waiting = () => queueOrder().filter((p) => !lastSeats().includes(p));
+
+// Lets in everyone who is waiting, four at most. Out go the ones with the longest run of fights,
+// the lower place in the last fight breaking ties. Whoever stays keeps their button.
+// T.way: 'wait' is this one, 'round' the one below. T.next: chosen by hand, then the page moves nobody.
+function suggest() {
+  if (!T.way) return ['', '', '', ''];  // no way has been chosen yet: the places are free
+  const f = past().at(-1), seats = lastSeats(), here = present();
+  if (T.way === 'round' && f) return aroundCircle(seats, here);
+  const queue = waiting();
+  if (!f) return seats.map(() => queue.shift() || '');
+  const place = places(f), next = [...seats];
+  const out = seats.map((p, i) => ({ p, i, place: place[i], ...turnOf(p) })).sort((a, b) =>
+    here.includes(a.p) - here.includes(b.p) || b.streak - a.streak || b.total - a.total || b.place - a.place).map((x) => x.i);
+  const gone = seats.filter((p) => !here.includes(p)).length;
+  out.slice(0, Math.max(gone, queue.length)).forEach((i) => { next[i] = queue.shift() || ''; });
+  return next;
+}
+// By turns in a circle: the players sit on a ring in the order they came, four in a row play, and every fight
+// the row moves on by as many as are waiting, four at most. Where it ends now is seen from the last fight, so nothing else has to be kept:
+// it is the player after whom the ring goes on with somebody who did not play. After a line-up chosen by hand
+// there may be several; then it is the one who came in last.
+function circle(seats) {
+  const ring = T.players, plays = (p) => seats.includes(p), n = ring.length;
+  const ends = ring.map((p, i) => ({ p, i })).filter(({ p, i }) => plays(p) && !plays(ring[(i + 1) % n]));
+  const end = ends.sort((a, b) => turnOf(a.p).streak - turnOf(b.p).streak)[0]?.i ?? n - 1;
+  return [...ring.slice(end + 1), ...ring.slice(0, end + 1)];
+}
+function aroundCircle(seats, here) {
+  const order = circle(seats), queue = order.filter((p) => here.includes(p) && !seats.includes(p)), next = [...seats];
+  const out = [...order.filter((p) => seats.includes(p) && !here.includes(p)), ...order.filter((p) => seats.includes(p) && here.includes(p))];
+  const empty = seats.flatMap((p, i) => (p ? [] : [i])), gone = out.filter((p) => !here.includes(p)).length;
+  for (const i of empty) next[i] = queue.shift() || '';
+  for (const p of out.slice(0, Math.max(gone, queue.length))) next[seats.indexOf(p)] = queue.shift() || '';
+  return next;
+}
 // The line-up of a fight that was opened (`planned`) stays until the first press: one can come back here and change it.
-const nextSeats = () => { const b = blank(), here = present(); return T.next || (b?.planned ? b.seats.map((p) => (here.includes(p) ? p : '')) : ['', '', '', '']); };
+const nextSeats = () => { const b = blank(), here = present(); return T.next || (b?.planned ? b.seats.map((p) => (here.includes(p) ? p : '')) : suggest()); };
+const byHand = () => nextSeats().join('|') !== suggest().join('|');
 const tally = (f, by) => f.seats.filter(Boolean).forEach((p) => { const r = regularOf(p); if (r) r.fights = Math.max(0, r.fights + by); });
+// The page suggests again.
+function suggestAgain() { const b = blank(); if (b?.planned) { tally(b, -1); b.planned = false; } T.next = null; }
 // The next fight, with the line-up of the page. One that nobody has begun is used again.
 function nextFight() {
   const seats = [...nextSeats()], n = nextNumber();
@@ -60,7 +111,7 @@ function nextFight() {
   Object.assign(f, { seats, planned: true });
   replay(f);
   seats.filter(Boolean).forEach((p) => remember(p, 1));
-  Object.assign(T, { next: null, sample: false });
+  Object.assign(T, { next: null, sample: false });  // the way and how many change stay until they are reset
   return f;
 }
 
@@ -155,6 +206,10 @@ function fightsHtml() {
   };
   const cards = seats.map((p, k) => `<label class="pick" ${seatStyle(k)}><span>P${k + 1}</span><select data-next="${k}" aria-label="P${k + 1}"><option value="" aria-label="Никого">—</option>${[...here].sort(byName).map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>`).join('');
   const some = seats.filter(Boolean).length;
+  const ways = [['random', '', `${icon('dice')}Случайно`, 'Посадить случайных из тех, кто здесь, на случайные места. Ещё раз: другой состав.'],
+    ['scheme', 'wait', `${icon('hourglass')}Кто дольше ждёт`, 'Садятся те, кто дольше ждёт, при равенстве те, кто меньше играл. Встают те, кто играл подряд дольше.'],
+    ['scheme', 'round', `${icon('round')}По кругу`, 'Все по очереди, в том порядке, в котором пришли: каждый бой садятся следующие по кругу.']].map(([act, v, text, tip]) =>
+    `<button class="quiet" data-act="${act}" data-v="${v}" data-tip="${tip}" ${here.length ? '' : 'disabled'}>${text}</button>`).join('');
   // In the order they were played. The whole row opens the fight, not only its button.
   const played = (f, i) => `<tr class="${f === now ? 'now' : ''}" data-act="open" data-i="${i}"><th scope="row">${f.n}</th>${f.seats.map((p, k) =>
     `<td>${p ? `<div><span title="${esc(p)}">${esc(p)}</span><b class="${won(f, k) && f.status === 'done' ? 'won' : ''}">${num(seatStats(f, k).total)}</b></div>` : ''}</td>`).join('')}<td><button class="quiet" data-act="open" data-i="${i}" aria-label="Открыть бой ${f.n}">Открыть</button></td></tr>`;
@@ -166,7 +221,7 @@ function fightsHtml() {
       ${pickHtml()}${SIM ? '' : '<p class="links-of"><button class="link" data-act="people">Список игроков…</button></p>'}</section>`;
   return `${head}
     <div class="setup ${first ? 'first' : ''}">${people}
-    <div>${first && !here.length ? '' : `<section class="next"><div class="head"><h3>Следующий: бой ${n}</h3></div>
+    <div>${first && !here.length ? '' : `<section class="next"><div class="head"><h3>Следующий: бой ${n}</h3></div><div class="scheme"><div class="ways" role="group" aria-label="Кого посадить">${ways}</div><button class="link reset" data-act="clear" data-tip="Освободить все места и забыть, как выбирали состав." ${some || T.way ? '' : 'disabled'}>Сбросить</button></div>
       <div class="picks">${cards}</div>
       <div class="go">${now ? `<button class="primary add" data-act="open" data-i="${T.fights.indexOf(now)}">Продолжить бой ${now.n}</button>` : `<button class="primary add" data-act="start-next" ${some ? '' : 'disabled'}>Начать бой ${n}${first ? '<kbd>⌘ Enter</kbd>' : ''}</button>`}<span class="warn">${some || now ? '' : 'Выберите, кто играет'}</span></div></section>`}
     ${rows ? `<section class="history"><h3>Сыграно</h3><div class="scroll"><table class="played"><thead><tr><th scope="col" aria-label="Бой"></th>${seatHeads}<td></td></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''}</div></div>`;
@@ -221,7 +276,14 @@ const PAGE_ACTIONS = {
   add: (d) => { come(d.p); toast(`Новый игрок: ${d.p}`); afterPick(d.p); },
   leave: (d) => leave(d.p),
 
+  random: () => {
+    const left = present(), draw = () => left.splice(Math.floor(Math.random() * left.length), 1)[0] || '', before = nextSeats().join('|');
+    T.next = [draw(), draw(), draw(), draw()];
+    if (present().length > 1 && T.next.join('|') === before) PAGE_ACTIONS.random();  // the same again would look like a dead button
+  },
+  clear: () => Object.assign(T, { way: null, next: ['', '', '', ''] }),
   unmark: () => { T.players = []; T.since = {}; T.next = null; cursor = null; },
+  scheme: (d) => { T.way = d.v; suggestAgain(); },
   'start-next': () => {
     if (going() || !nextSeats().some(Boolean)) return;
     const f = nextFight();

@@ -140,11 +140,11 @@ addEventListener('load', async () => {
     down = true; click('[data-act=sheet-write]'); await until(() => !text('#links').includes('Таблица…')); ok(text('#toast').includes('Нет связи') && F().log.length, 'offline'); down = false;
     click('[data-act=sheet-write]'); await until(() => document.querySelector('#dlg-write').open); ok(document.querySelector('#dlg-write').open && text('#write-body').includes('будут заменены'), 'difference is shown'); document.querySelector('#dlg-write').close('ok'); await until(() => !text('#links').includes('Таблица…')); ok(writes === 2, 'replaced');
     // the next fight
-    click('.floor [data-v=fights]'); ok(document.querySelector('[data-next="0"]').value === '' && document.querySelector('[data-act=start-next]').disabled, 'the places are free'); T.next = [...F().seats]; render(); ok(text('#page').includes('Следующий: бой 2') && document.querySelector('[data-next="0"]').value === 'Снусмумрик', 'next number'); click('[data-act=start-next]'); ok(T.fights.length === 2 && F().n === 2 && score() === '0,0,0,0', 'second fight');
+    click('.floor [data-v=fights]'); ok(document.querySelector('[data-next="0"]').value === '' && document.querySelector('[data-act=start-next]').disabled, 'the places are free'); click('[data-act=scheme][data-v=wait]'); ok(text('#page').includes('Следующий: бой 2') && document.querySelector('[data-next="0"]').value === 'Снусмумрик', 'next number'); click('[data-act=start-next]'); ok(T.fights.length === 2 && F().n === 2 && score() === '0,0,0,0', 'second fight');
     await say('[game] reset', '[game] player 1 FALSE START'); key('Equal'); ok(score() === '10,0,0,0' && T.fights[0].sent, 'separate');
     // a new fight before the end of this one: the old one is kept
     click('[data-act=edit]'); click('[data-act=another]'); ok(view === 'fights' && F().status === 'done' && text('#page').includes('Следующий: бой 3'), 'ended early'); click('[data-act=view][data-v=fight]'); ok(view === 'fight' && score() === '10,0,0,0', 'back to it');
-    click('[data-act=view][data-v=fights]'); T.next = [...F().seats]; render(); click('[data-act=start-next]'); ok(T.fights.length === 3 && F().n === 3, 'third fight');
+    click('[data-act=view][data-v=fights]'); click('[data-act=start-next]'); ok(T.fights.length === 3 && F().n === 3, 'third fight');
     // firmware that takes commands: found out by itself after connecting
     wire.error(new Error('gone')); await wait(); commands = true; sent = []; plugged(); await wait(400);
     ok(sent.join() === 'HELLO' && !text('.answers').includes('🔧') && !document.querySelector('.needs'), `marks are gone ${sent}`);
