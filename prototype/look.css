@@ -426,3 +426,5 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 .old-text { position: fixed; pointer-events: none; } .old-text .later { visibility: hidden; }
 @keyframes come { from { opacity: 0; } } @keyframes come-right { from { opacity: 0; transform: translateX(-14px); } }
 @media (prefers-reduced-motion: reduce) { .zero #clock, .said, .said .then { animation: none; } }
+/* A long name goes to a second line before it is cut: the room for those who pressed later is always kept beside it. */
+.floor.p .who-name { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.08; }
