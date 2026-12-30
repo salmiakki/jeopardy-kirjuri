@@ -204,7 +204,9 @@ function fightsHtml() {
     const left = T.away.includes(p);
     return `<li class="${left ? 'left' : ''}"><i>${left ? '' : `${listed.indexOf(p) + 1}.`}</i><span title="${esc(p)}">${esc(p)}</span><b>${total ? manyFights(total) : ''}</b><button role="switch" aria-checked="${!left}" data-act="${left ? 'come' : 'leave'}" data-p="${esc(p)}" aria-label="${esc(p)} играет"></button></li>`;
   };
-  const cards = seats.map((p, k) => `<label class="pick" ${seatStyle(k)}><span>P${k + 1}</span><select data-next="${k}" aria-label="P${k + 1}"><option value="" aria-label="Никого">—</option>${[...here].sort(byName).map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>`).join('');
+  // Changes places with the neighbour. The ends have no way out: the arrow is hidden, its room is kept.
+  const move = (k, by) => `<button type="button" class="move ${seats[k + by] === undefined ? 'none' : ''}" data-act="move" data-k="${k}" data-by="${by}" ${seats[k] || seats[k + by] ? '' : 'disabled'} aria-label="${`P${k + 1}: поменять местами с P${k + 1 + by}`}" title="Поменять местами с P${k + 1 + by}">${icon(by < 0 ? 'left' : 'right')}</button>`;
+  const cards = seats.map((p, k) => `<label class="pick" ${seatStyle(k)}><span>P${k + 1}<i>${move(k, -1)}${move(k, 1)}</i></span><select data-next="${k}" aria-label="P${k + 1}"><option value="" aria-label="Никого">—</option>${[...here].sort(byName).map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>`).join('');
   const some = seats.filter(Boolean).length;
   const ways = [['random', '', `${icon('dice')}Случайно`, 'Посадить случайных из тех, кто здесь, на случайные места. Ещё раз: другой состав.'],
     ['scheme', 'wait', `${icon('hourglass')}Кто дольше ждёт`, 'Садятся те, кто дольше ждёт, при равенстве те, кто меньше играл. Встают те, кто играл подряд дольше.'],
@@ -230,6 +232,37 @@ function fightsHtml() {
 const PAGES = { fights: fightsHtml };
 // Drawn piece by piece, so that what is typed, the focus and the place on the page survive.
 let asked = false;  // the field has the focus as soon as the page asks who has come
+// The names of the next line-up in motion. Only pictures of the names move, over the page: the lists already show
+// the new ones and can be used at once. `motion` is set by a button and starts after the page has been redrawn.
+let motion = null, moving = [];
+function stopMotion() { moving.forEach((x) => x.remove()); moving = []; document.querySelectorAll('[data-next]').forEach((s) => s.getAnimations().forEach((a) => a.id === 'hide' && a.cancel())); }
+function picture(k, names, frames, options) {
+  const s = document.querySelector(`[data-next="${k}"]`), r = s.getBoundingClientRect(), g = getComputedStyle(s), box = document.createElement('div'), tape = document.createElement('div');
+  box.className = 'moving'; box.ariaHidden = 'true';
+  Object.assign(box.style, { left: `${r.left + scrollX}px`, top: `${r.top + scrollY}px`, width: `${r.width - parseFloat(g.paddingRight)}px`, height: `${r.height}px`, lineHeight: `${r.height}px`, paddingLeft: `${parseFloat(g.paddingLeft) + parseFloat(g.borderLeftWidth)}px`, font: '', fontFamily: g.fontFamily, fontSize: g.fontSize, fontWeight: g.fontWeight });
+  tape.append(...names.map((p) => Object.assign(document.createElement('div'), { textContent: p || '—' })));
+  box.append(tape); document.body.append(box); moving.push(box);
+  s.animate([{ color: 'transparent' }, { color: 'transparent' }], { duration: options.duration, id: 'hide' });
+  const turn = tape.animate(frames(), { fill: 'forwards', ...options });
+  turn.onfinish = () => { box.remove(); moving = moving.filter((x) => x !== box); };
+  return box;
+}
+// Two players change places: one goes a little above, the other below, so that they do not cover each other.
+function fly(a, b) {
+  const at = (k) => document.querySelector(`[data-next="${k}"]`).getBoundingClientRect(), seats = nextSeats();
+  for (const [k, from, up] of [[a, b, 1], [b, a, -1]]) {
+    const was = at(from), now = at(k), x = was.left - now.left, y = was.top - now.top;
+    picture(k, [seats[k]], () => [{ transform: `translate(${x}px, ${y}px)` }, { transform: `translate(${x / 2}px, ${y / 2 + 15 * up}px)` }, { transform: 'none' }], { duration: 380, easing: 'ease-in-out' }).classList.add('free');
+  }
+}
+// By chance: the names roll by like the digits of the score, and stop one after another.
+function reel(was) {
+  const here = present();
+  nextSeats().forEach((p, k) => {
+    const between = Array.from({ length: 5 + 2 * k }, () => here[Math.floor(Math.random() * here.length)]), names = [was[k], ...between, p];
+    picture(k, names, () => [{ transform: 'none' }, { transform: `translateY(${-100 * (names.length - 1)}%)` }], { duration: 550 + 170 * k, easing: 'cubic-bezier(.2,.75,.25,1)' });
+  });
+}
 function renderPage(el) {
   const fresh = document.createElement('div');
   fresh.innerHTML = PAGES[view]();
@@ -238,6 +271,8 @@ function renderPage(el) {
   if (ask && !asked) $('#who').n.focus({ preventScroll: true });
   asked = ask;
   if (el.querySelector('[data-next]')) nextSeats().forEach((p, k) => { el.querySelector(`[data-next="${k}"]`).value = p; });
+  if (motion && el.querySelector('[data-next]') && !still.matches) { stopMotion(); motion(); }
+  motion = null;
 }
 // The tab of a fight that nobody has started does the same as «Начать бой N», with the line-up on the page.
 // Not if its names were typed in by hand before anybody was marked, or if the emulator is already at it.
@@ -256,6 +291,7 @@ function writeAddress() {
   const now = addressNow();
   document.title = `${{ fights: 'Бои' }[view] || `Бой ${F().n}`} · Kirjuri`;
   if (now === address) return;
+  stopMotion();
   // The first time nothing is added: the page has just been opened at some address.
   if (address !== null) history.pushState(null, '', now);
   address = now;
@@ -277,11 +313,22 @@ const PAGE_ACTIONS = {
   leave: (d) => leave(d.p),
 
   random: () => {
-    const left = present(), draw = () => left.splice(Math.floor(Math.random() * left.length), 1)[0] || '', before = nextSeats().join('|');
+    const left = present(), draw = () => left.splice(Math.floor(Math.random() * left.length), 1)[0] || '', old = nextSeats(), before = old.join('|');
+    motion = () => reel(old);
     T.next = [draw(), draw(), draw(), draw()];
     if (present().length > 1 && T.next.join('|') === before) PAGE_ACTIONS.random();  // the same again would look like a dead button
   },
   clear: () => Object.assign(T, { way: null, next: ['', '', '', ''] }),
+  move: (d) => {
+    const k = +d.k, to = k + +d.by, s = [...nextSeats()];
+    if (s[to] === undefined) return;
+    [s[k], s[to]] = [s[to], s[k]];
+    T.next = s;
+    motion = () => fly(k, to);
+    // From the keyboard the same player can be moved on.
+    const b = (by) => document.querySelector(`.move[data-k="${to}"][data-by="${by}"]:not(.none)`);
+    (b(d.by) || b(-d.by))?.focus({ preventScroll: true });
+  },
   unmark: () => { T.players = []; T.since = {}; T.next = null; cursor = null; },
   scheme: (d) => { T.way = d.v; suggestAgain(); },
   'start-next': () => {
@@ -348,7 +395,7 @@ document.addEventListener('change', (e) => {
   if (!e.target.dataset.next) return;
   // Picking someone who already has a seat swaps the two.
   const seats = [...nextSeats()], k = +e.target.dataset.next, other = e.target.value ? seats.indexOf(e.target.value) : -1;
-  if (other >= 0) seats[other] = seats[k];
+  if (other >= 0) { seats[other] = seats[k]; motion = () => fly(k, other); }
   seats[k] = e.target.value;
   T.next = seats;
   render();

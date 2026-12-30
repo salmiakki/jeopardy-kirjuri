@@ -58,6 +58,12 @@
 .played td > div { display: flex; gap: 8px; } .played span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .played b { flex: none; color: var(--muted); font-weight: 400; } .played b.won { color: light-dark(#000, #fff); }
 @container (min-width: 960px) { #page .history table { font-size: 15px; } }
 @container (max-width: 899px) { .played td > div { flex-direction: column; gap: 0; } #page .played :is(th, td):not(:first-child) { padding-right: 6px; } #page .played thead th:not(:first-child) { background-size: calc(100% - 12px) 3px; } }
+.pick > span { display: flex; align-items: center; justify-content: space-between; } .pick i { display: flex; gap: 2px; font-style: normal; }
+#page .move { padding: 3px 6px; border: 0; border-radius: 5px; background: none; box-shadow: none; color: var(--muted); font-size: 14px; line-height: 1; } #page .move:hover:not(:disabled) { background: var(--raised); color: var(--text); } #page .move:disabled { opacity: .35; } .move .icon { display: block; stroke-width: 2; }
+/* The list draws its own arrow, so the name stands exactly where its moving picture ends. */
+#page .next .pick select { appearance: none; padding: 8px 20px 8px 7px; background: linear-gradient(45deg, transparent 50%, var(--muted) 50%) calc(100% - 11px) 55% / 4px 4px no-repeat, linear-gradient(-45deg, transparent 50%, var(--muted) 50%) calc(100% - 7px) 55% / 4px 4px no-repeat, var(--bg); }
+.moving { position: absolute; z-index: 4; overflow: hidden; pointer-events: none; color: var(--text); white-space: nowrap; } .moving.free { overflow: visible; }
+.moving > div > div { height: 100%; overflow: hidden; text-overflow: ellipsis; } .moving > div { height: 100%; }
 .people li { padding-block: 8px; }
 @media (max-width: 1140px) { .setup.first > :last-child { order: 0; } }  /* the names stay on top while they are marked */
 .next .go kbd { margin-left: 10px; }

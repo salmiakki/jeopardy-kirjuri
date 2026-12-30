@@ -846,6 +846,7 @@ const ICONS = {
   'bell-off': '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2.500h-15z"/><path d="M10 21.500h4M3.500 4l17 17"/>',
   after: '<circle cx="9" cy="13.5" r="6.5"/><path d="M9 10v3.5l2.2 1.500M7 3.500h4M18.500 9l3.500 4.500-3.500 4.500"/>',
   edit: '<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/>',
+  left: '<path d="M19 12H5M11 6l-6 6 6 6"/>', right: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   dice: '<rect x="2" y="9" width="13" height="13" rx="3"/><path d="M8.500 5.200l1.600-2.100a2.500 2.500 0 0 1 3.500-.5l7.300 5.600a2.500 2.500 0 0 1 .5 3.500L19 15"/><g fill="currentColor" stroke="none"><circle cx="5.700" cy="12.700" r="1.500"/><circle cx="11.300" cy="18.300" r="1.500"/><circle cx="14.800" cy="7.700" r="1.500"/></g>',
   hourglass: '<path d="M5.500 2.500h13M5.500 21.500h13M7 2.500v4c0 2.500 5 3.500 5 5.500s-5 3-5 5.500v4M17 2.500v4c0 2.500-5 3.500-5 5.500s5 3 5 5.500v4"/><path d="M9.500 21l2.500-3 2.500 3z" fill="currentColor" stroke-width="1"/>',
   round: '<path d="M18.800 8.500A8 8 0 1 0 20 12.600"/><path d="M19.400 3.800v5h-5"/>',
