@@ -194,6 +194,27 @@ const navHtml = (f) => {
   return `<nav class="pages ${view === 'fight' && doubts(f).length ? 'beside-doubt' : ''}" aria-label="Разделы">${b('fights', 'Бои')}<h1>${b('fight', `Бой ${f.n}`)}</h1></nav>`;
 };
 
+// The address of the page: #fights, #fight-6. «Back» goes to the page before; full/ repeats it, and the title, in its own.
+let address = null;
+const addressNow = () => (view === 'fights' ? '#fights' : `#fight-${F().n}`);
+function writeAddress() {
+  const now = addressNow();
+  document.title = `${{ fights: 'Бои' }[view] || `Бой ${F().n}`} · Kirjuri`;
+  if (now === address) return;
+  // The first time nothing is added: the page has just been opened at some address.
+  if (address !== null) history.pushState(null, '', now);
+  address = now;
+}
+function readAddress() {
+  const [, page, n] = /^#(fights|fight)(?:-(\d+))?$/.exec(location.hash) || [];
+  if (!page) return false;
+  const i = T.fights.findIndex((f) => f.n === +n);
+  if (i >= 0) current = i;
+  view = page; editing = false; asked = false;
+  return true;
+}
+addEventListener('popstate', () => { if (!app.second && readAddress()) { address = addressNow(); render(); } });
+
 // ---- What the buttons do ----
 const PAGE_ACTIONS = {
   come: (d) => { come(d.p); afterPick(d.p); },

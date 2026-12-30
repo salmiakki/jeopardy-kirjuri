@@ -362,4 +362,4 @@ if(testPart.startsWith('wait')){
   const bad=F().strays.filter(a=>F().started&&!room.truth.has(a.id));info.push(F().answers.length)}
  info.push('holds '+holds,'decided '+decided);}
 }catch(e){errs.push(e.stack)}
-document.title='RESULT '+testPart+' '+(errs.slice(0,8).join(' ;; ')||'ok')+' | '+info;
+{const out=document.createElement('pre');out.textContent='RESULT '+testPart+' '+(errs.slice(0,8).join(' ;; ')||'ok')+' | '+info;document.body.append(out)}

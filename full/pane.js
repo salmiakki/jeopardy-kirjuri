@@ -205,6 +205,9 @@ const SHOWN = "zeroOn(F()) || typeof firstHalf === 'function' && firstHalf(F()) 
 function follow() {
   let n;
   try { n = inApp(SHOWN); takeMadeUp(); share_(); } catch { return; }  // still loading
+  const { hash } = frame.contentWindow.location;  // the page of the app: fights, a fight, results
+  if (hash && hash !== location.hash) history.replaceState(null, '', hash);
+  if (document.title !== frame.contentDocument.title) document.title = frame.contentDocument.title;
   document.documentElement.dataset.theme = frame.contentDocument.documentElement.dataset.theme || 'dark';  // the switch is in the app
   if (n !== q) listed = false;  // the game went on: back to the question
   if (n !== q) {

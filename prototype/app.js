@@ -1415,6 +1415,7 @@ document.addEventListener('submit', (e) => {
 
 function render() {
   if (app.second || room.skipping) return;
+  writeAddress();
   settle();
   renderTop();
   if (view === 'fight') renderFight();
@@ -1539,6 +1540,7 @@ setInterval(() => {
 }, 40);
 $('#emulator').hidden = !SIM;
 restore();
+readAddress();
 // Two tabs would overwrite each other's fights.
 if (!SIM && navigator.locks) {
   navigator.locks.request('kirjuri', { ifAvailable: true }, (lock) => {
