@@ -1,5 +1,5 @@
 #!/bin/bash
-# All checks: the modules in Node, the page in headless Chrome. Four browsers at a time, about a minute and a half.
+# All checks: the modules in Node, the page in headless Chrome. Four browsers at a time, or JOBS=6.
 cd "$(dirname "$0")/.." || exit 1
 chrome="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 tmp="$(mktemp -d)"; port=$((20000 + RANDOM % 20000))
@@ -16,7 +16,7 @@ page() { perl -e 'alarm 90; exec @ARGV' "$chrome" --headless --disable-gpu --no-
 parts="unit stay cases wrong talk talk2 wait0 wait1 wait2 auto1-13 auto14-25 later1-15"
 node --test tests/*.test.mjs full/tests/*.test.mjs > "$tmp/node.log" 2>&1; node=$?
 export -f page; export chrome tmp port
-{ echo "live live.html 20000"; echo "full site/full/check.html 25000"; echo "full-sim site/full/check.html?sim 25000"; for part in $parts; do echo "$part fight.html?sim#$part 1500"; done; } | xargs -P 4 -L 1 bash -c 'page "$@"' _
+{ echo "live live.html 20000"; echo "full site/full/check.html 25000"; echo "full-sim site/full/check.html?sim 25000"; for part in $parts; do echo "$part fight.html?sim#$part 1500"; done; } | xargs -P "${JOBS:-4}" -L 1 bash -c 'page "$@"' _
 cat "$tmp"/*.txt
 grep -E '^. (pass|fail) ' "$tmp/node.log"
 [ $node = 0 ] && [ "$(cat "$tmp"/*.txt | grep -c ' ok |')" = $(($(echo $parts | wc -w) + 3)) ] && echo "ALL OK" || { echo "FAILED"; exit 1; }

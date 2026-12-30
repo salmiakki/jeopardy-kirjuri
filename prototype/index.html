@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="pages.css">
 </head>
 <body>
 <div id="emulator" hidden>
@@ -48,8 +49,20 @@
     <menu><button value="cancel" class="quiet">Отмена</button><button value="ok" class="primary">Записать</button></menu>
   </form>
 </dialog>
+
+<dialog id="dlg-people">
+  <form method="dialog">
+    <h2>Кто бывает на играх</h2>
+    <p class="hint">Список хранится только на этом компьютере. Исправленное имя появится и в боях этой игры.</p>
+    <ul id="people-list"></ul>
+    <menu><button value="cancel" class="quiet" formnovalidate>Отмена</button><button value="ok" class="primary">Сохранить</button></menu>
+  </form>
+</dialog>
+
 <script src="questions.js"></script>
 <script src="sim.js"></script>
+<script src="pages.js"></script>
+<script src="sim-pages.js"></script>
 <script src="app.js"></script>
 <script type="module" src="base.js"></script>
 <script type="module" src="sheet.js"></script>

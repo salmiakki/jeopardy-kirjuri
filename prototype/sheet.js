@@ -65,7 +65,7 @@ const read = async () => (await call(`${T.sheet.id}/values/${encodeURIComponent(
 // Shows what is in the sheet now and what would replace it.
 function ask(f, block, rows, unknown) {
   const row = (r, old) => `<tr>${r.map((x, i) => { const was = String(old[i] ?? ''), now = String(x ?? ''); return `<td class="${was === now ? '' : 'diff'}">${was !== now && was ? `<s>${esc(was)}</s> ` : ''}${esc(now)}</td>`; }).join('')}</tr>`;
-  $('#write-title').textContent = `${f.n} бой → «${T.sheet.tab}»`;
+  $('#write-title').textContent = `Бой ${f.n} → «${T.sheet.tab}»`;
   $('#write-body').innerHTML = `${unknown.map((u) => `<p class="warn">${esc(u.name)}: в верхней таблице такого имени нет, общий счёт его не учтёт.${u.like ? ` Есть похожее: ${esc(u.like)}` : ''}</p>`).join('')}
     ${isEmpty(block.old) ? '' : '<p class="hint">В таблице уже есть другие данные этого боя. Они будут заменены:</p>'}
     <div class="scroll"><table><tr><th>Игрок</th>${[10, 20, 30, 40, 50, -10, -20, -30, -40, -50].map((v) => `<th>${String(v).replace('-', '−')}</th>`).join('')}</tr>${rows.map((r, i) => row(r, block.old[i])).join('')}</table></div>`;
@@ -121,7 +121,7 @@ app.sheet = {
         if (!sameRows(findBlock(await read(), f.n).old, rows)) throw new Error('В таблице оказалось не то, что записывали. Проверьте её');
       }
       f.sent = { key, time: new Date().toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' }) };
-      toast(`${f.n} бой записан и проверен`);
+      toast(`Бой ${f.n} записан и проверен`);
     });
   },
 };

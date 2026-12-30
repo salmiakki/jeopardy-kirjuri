@@ -75,7 +75,7 @@ addEventListener('load', async () => {
   try {
     await wait(100);
     // the first fight
-    ok(text('h1') === '1 бой' && F().seats.every(Boolean) && document.querySelector('.c') && document.querySelector('.answers'), 'opens on a ready fight'); click('[data-act=edit]'); ok(!document.querySelector('[data-act=another]'), 'nothing to end yet');
+    ok(text('h1') === 'Бой 1' && F().seats.every(Boolean) && document.querySelector('.c') && document.querySelector('.answers'), 'opens on a ready fight'); click('[data-act=edit]'); ok(!document.querySelector('[data-act=another]'), 'nothing to end yet');
     const form = () => document.querySelector('#lineup'), fill = (names, n) => { names.forEach((x, i) => { form()[`p${i}`].value = x; }); if (n) form().n.value = n; form().requestSubmit(); };
     fill(['Снифф', 'снифф ', '', '']); ok(view === 'setup' && text('#toast').includes('записаны одинаково'), 'same name twice');
     fill(['', '', '', '']); ok(view === 'setup' && F().seats[0] === 'Снусмумрик', 'nobody');
@@ -140,11 +140,11 @@ addEventListener('load', async () => {
     down = true; click('[data-act=sheet-write]'); await until(() => !text('#links').includes('Таблица…')); ok(text('#toast').includes('Нет связи') && F().log.length, 'offline'); down = false;
     click('[data-act=sheet-write]'); await until(() => document.querySelector('#dlg-write').open); ok(document.querySelector('#dlg-write').open && text('#write-body').includes('будут заменены'), 'difference is shown'); document.querySelector('#dlg-write').close('ok'); await until(() => !text('#links').includes('Таблица…')); ok(writes === 2, 'replaced');
     // the next fight
-    click('[data-act=view][data-v=setup]'); ok(form().n.value === '2' && form().p0.value === 'Снусмумрик', 'next number'); form().requestSubmit(); ok(T.fights.length === 2 && F().n === 2 && score() === '0,0,0,0', 'second fight');
+    click('.floor [data-v=fights]'); ok(document.querySelector('[data-next="0"]').value === '' && document.querySelector('[data-act=start-next]').disabled, 'the places are free'); T.next = [...F().seats]; render(); ok(text('#page').includes('Следующий: бой 2') && document.querySelector('[data-next="0"]').value === 'Снусмумрик', 'next number'); click('[data-act=start-next]'); ok(T.fights.length === 2 && F().n === 2 && score() === '0,0,0,0', 'second fight');
     await say('[game] reset', '[game] player 1 FALSE START'); key('Equal'); ok(score() === '10,0,0,0' && T.fights[0].sent, 'separate');
     // a new fight before the end of this one: the old one is kept
-    click('[data-act=edit]'); click('[data-act=another]'); ok(text('h1') === 'Новый бой' && F().status === 'done' && form().n.value === '3', 'ended early'); click('[data-act=cancel]'); ok(view === 'fight' && score() === '10,0,0,0', 'back to it');
-    click('[data-act=view][data-v=setup]'); form().requestSubmit(); ok(T.fights.length === 3 && F().n === 3, 'third fight');
+    click('[data-act=edit]'); click('[data-act=another]'); ok(view === 'fights' && F().status === 'done' && text('#page').includes('Следующий: бой 3'), 'ended early'); click('[data-act=view][data-v=fight]'); ok(view === 'fight' && score() === '10,0,0,0', 'back to it');
+    click('[data-act=view][data-v=fights]'); T.next = [...F().seats]; render(); click('[data-act=start-next]'); ok(T.fights.length === 3 && F().n === 3, 'third fight');
     // firmware that takes commands: found out by itself after connecting
     wire.error(new Error('gone')); await wait(); commands = true; sent = []; plugged(); await wait(400);
     ok(sent.join() === 'HELLO' && !text('.answers').includes('🔧') && !document.querySelector('.needs'), `marks are gone ${sent}`);
@@ -164,7 +164,7 @@ addEventListener('load', async () => {
       mouth.say('Щука.', 1); ok(mouth.busy, 'talks'); await wait(3200); ok(tries.length === 2 && mouth.busy, `tried again ${tries.length}`); await wait(3200); ok(tries.length === 2 && !mouth.busy, 'does not wait for ever');
       mouth.say('Сом.', 1); tries.at(-1).onstart(); await wait(3000); ok(!mouth.busy && tries.length === 3, 'started and hung');
       mouth.say('Карась.', 1); tries.at(-1).onstart(); tries.at(-1).onend(); ok(!mouth.busy, 'and works again'); await wait(3000); ok(tries.length === 4, 'nothing is repeated'); mouth.voices = () => []; mouth.say('Ёрш.', 1); ok(!mouth.busy && tries.length === 4, 'silent without a voice of the computer');
-      synth.getVoices = () => [{ lang: 'ru-RU', localService: false, name: 'internet' }]; ok(!computer().length && !voiceFor('Саша')[1], 'no voices from the internet'); mouth.voices = computer; synth.speak = real; synth.getVoices = voices; }
+      synth.getVoices = () => [{ lang: 'ru-RU', localService: false, name: 'internet' }]; ok(!computer().length && !voiceFor('Саша')[1], 'no voices from the internet'); mouth.voices = computer; HUNG_MS = usual; synth.speak = real; synth.getVoices = voices; }
     document.title = 'done';
   } catch (e) { errs.push(e.stack); }
   document.body.insertAdjacentHTML('beforeend', `<pre>RESULT live ${errs.length ? errs.slice(0, 12).join(' ;; ') : 'ok'} | </pre>`);

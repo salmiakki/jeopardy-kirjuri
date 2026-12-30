@@ -1,0 +1,67 @@
+/* The way between the pages, and the pages themselves. Colours come from look.css.
+   No :has() here: two such rules made every redrawing of the fight almost twice as slow. */
+.pages { display: flex; flex: none; } .pages h1 { display: contents; }
+.pages button { padding: 4px 11px; border: 1px solid var(--edge); border-radius: 0; margin-left: -1px; background: var(--btn); color: var(--muted); font-size: 15px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pages > button:first-child { border-radius: 7px 0 0 7px; margin: 0; } .pages > button:last-child { border-radius: 0 7px 7px 0; } .pages h1 button { min-width: 5.2em; }
+.pages [aria-current] { background: linear-gradient(light-dark(#7a6550, #6b6e74), light-dark(#695542, #5d6066)); color: #fff; }
+#page h2, #page h3 { font-weight: 600; } #page h2 { font-size: 22px; } #page h3 { font-size: 17px; margin: 0; } #page h4 { margin: 0 0 8px; color: var(--muted); font-size: 14px; font-weight: 400; }
+#page .head { display: flex; align-items: center; gap: 12px; } #page .head > :first-child { margin-right: auto; }
+#page .none { visibility: hidden; } #page [hidden] { display: none; }
+
+.setup { grid-template-columns: 320px minmax(0, 1fr); gap: 24px; } .people { padding-block: 0; }
+#who { position: relative; display: block; margin: 12px 0 8px; } #who input { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+#who-list button { display: flex; width: 100%; padding: 7px 11px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; text-align: left; box-shadow: none; }
+#who-list button::before { content: '✓'; flex: none; width: 26px; color: transparent; font-weight: 700; } #who-list [aria-selected=true]::before { color: inherit; } #who-list [aria-selected=true] { background: var(--raised); }
+#who-list button:hover { box-shadow: inset 0 0 0 1px var(--edge); } #who-list .at { box-shadow: inset 0 0 0 2px var(--muted) !important; } #who-list .hint { margin: 8px 11px; }
+/* Later the list opens over what is under the field, so nothing moves. */
+.people #who-list { position: absolute; z-index: 5; inset: calc(100% + 4px) 0 auto; max-height: 50vh; overflow-y: auto; padding: 4px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); box-shadow: 0 8px 24px rgb(0 0 0 / .35); visibility: hidden; } .people #who:focus-within #who-list { visibility: visible; }
+.link { font-size: 14px; color: var(--muted); } .link:hover { color: var(--text); }
+.people li { padding: 5px 0; border-top: 1px solid var(--line); gap: 10px; } .people li b { font-variant-numeric: tabular-nums; }
+#people-list button { flex: none; width: 32px; height: 32px; padding: 0; font-size: 18px; line-height: 1; color: var(--muted); }
+.next { padding-top: 0; } .pick select { width: 100%; min-width: 0; padding: 8px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+
+.go { flex-wrap: wrap; } .go .primary { padding: 9px 20px; font-weight: 600; } .go .warn { color: var(--muted); font-size: 15px; }
+.history h3 { margin-bottom: 6px !important; }
+#people-list { list-style: none; margin: 8px 0 0; padding: 0; }
+#people-list { max-height: 50vh; overflow-y: auto; } #people-list li { display: flex; gap: 8px; padding: 4px 2px; } #people-list input { flex: 1; min-width: 0; }
+
+@media (max-width: 1140px) { .setup { grid-template-columns: minmax(0, 1fr); gap: 22px; } .setup > :last-child { order: -1; } .pages button { padding-inline: 8px; font-size: 14px; }
+  .pages.beside-doubt { display: none; } .people ul { columns: 2; column-gap: 24px; } .people li { break-inside: avoid; } }
+@media (max-width: 900px) { .picks { grid-template-columns: repeat(2, 1fr); } .brand { display: none; } }
+
+.people li b { font-weight: 500; white-space: nowrap; min-width: 4.2em; text-align: right; }
+.links-of { display: flex; gap: 18px; min-height: 22px; margin: 0; } #dlg-people { width: min(560px, 92vw); }
+/* One weight for all: a bolder pressed button would push the others. */
+
+#page .go .link { margin-left: auto; }
+.gather #who-list { display: grid; gap: 2px; margin-top: 10px; } .gather h3 { font-variant-numeric: tabular-nums; } .gather .keys { display: flex; gap: 14px; } .gather .keys span:first-child { margin-right: -14px; } .gather .keys kbd { margin-left: 0; }
+.people li [role=switch] { position: relative; flex: none; width: 34px; height: 20px; padding: 0; border: 1px solid var(--edge); border-radius: 10px; background: var(--btn); box-shadow: none; } .people li [role=switch]::after { content: ''; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: left .12s; } .people li [aria-checked=true] { background: light-dark(#a08c76, #6b6e74); } .people li [aria-checked=true]::after { left: 17px; background: #fff; } .people li.left > span, .people li.left > b { opacity: .5; }
+.next .go { margin-top: 16px; }
+#page .link:disabled { opacity: .35; text-decoration: none; cursor: default; }
+.people li > i { flex: none; width: 1.5em; color: var(--muted); font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+@media (min-width: 1141px) and (max-width: 1240px) { .next .picks { grid-template-columns: repeat(2, 1fr); } }
+.people li { align-items: baseline; padding: 8px 0; } .people li [role=switch] { align-self: flex-start; margin-top: 2px; } .people > ul { margin-top: 0; } .people li:first-child { border-top: 0; }
+.next .add { min-width: 11.5em; }  /* room for the longer of its two names */
+.pages button:disabled { opacity: .45; cursor: default; }
+/* Names stay on one line everywhere on this page; only a really long one is cut, and is seen whole on hover. */
+.people li { gap: 7px; font-size: 15px; } .people li > i { width: 1.6em; } .people li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .people li b { min-width: 3.9em; font-size: 14px; }
+.next .pick { padding-inline: 7px; } .next .pick select { font-size: 15px; font-weight: 600; padding-inline: 4px 0; text-overflow: ellipsis; }
+.history { container-type: inline-size; }
+#page .history table { table-layout: fixed; width: 100%; min-width: 600px; border-collapse: separate; border-spacing: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+#page .history :is(th, td) { width: auto; padding: 7px 14px 7px 4px; border: 0; text-align: left; } #page .history tr > :first-child { width: 26px; padding: 7px 0; font-weight: 500; }
+#page .history :is(th, td) { vertical-align: baseline; }
+#page .history thead > tr > * { padding-block: 4px 5px; color: var(--muted); font-size: 13px; font-weight: 500; } #page .history thead th:not(:first-child) { background: linear-gradient(var(--pc), var(--pc)) 4px 100% / calc(100% - 18px) 3px no-repeat; }
+#page .history tbody tr > * { border-top: 1px solid var(--line); } #page .history tbody tr:first-child > * { border-top: 0; }
+.played tbody tr { cursor: pointer; } #page .played tbody tr:hover > * { background: var(--panel); }
+.played td > div { display: flex; gap: 8px; } .played span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .played b { flex: none; color: var(--muted); font-weight: 400; } .played b.won { color: light-dark(#000, #fff); }
+@container (min-width: 960px) { #page .history table { font-size: 15px; } }
+@container (max-width: 899px) { .played td > div { flex-direction: column; gap: 0; } #page .played :is(th, td):not(:first-child) { padding-right: 6px; } #page .played thead th:not(:first-child) { background-size: calc(100% - 12px) 3px; } }
+.people li { padding-block: 8px; }
+@media (max-width: 1140px) { .setup.first > :last-child { order: 0; } }  /* the names stay on top while they are marked */
+.next .go kbd { margin-left: 10px; }
+.gather .keys { gap: 4px 6px; flex-wrap: wrap; font-size: 13px; white-space: nowrap; } .gather .keys span:first-child { margin-right: -6px; } .gather .keys span:nth-child(2) { margin-right: 8px; }
+#page .history table { min-width: 700px; font-size: 13.5px; } #page .history :is(th, td) { padding-right: 8px; } #page .history tr > :first-child { width: 22px; padding-right: 0; } #page .history thead th:not(:first-child) { background-size: calc(100% - 12px) 3px; } .played td > div { gap: 6px; }
+#page .played tr > :last-child { width: 72px; padding-inline: 0; text-align: right; } .played button { padding: 3px 8px; font-size: 13px; white-space: nowrap; }
+@container (min-width: 950px) { #page .history table { font-size: 14px; } }
+@container (max-width: 899px) { #page .played :is(th, td):not(:first-child, :last-child) { padding-right: 4px; } #page .history table { font-size: 14px; } }
+@container (max-width: 800px) { #page .history table { font-size: 13px; } }

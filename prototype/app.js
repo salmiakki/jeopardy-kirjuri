@@ -17,7 +17,7 @@ const plural = (n, one, few, many) =>
 
 // ---- Fights ----
 let nextId = 1;
-const fight = (...seats) => ({ seats, answers: [], q: 0, cut: [], status: 'new', themes: USUAL_THEMES, n: 1, sent: null,
+const fight = (...seats) => ({ seats, answers: [], q: 0, cut: [], status: 'new', themes: USUAL_THEMES, n: 1, sent: null, planned: false,
   log: [], marks: {}, moved: {}, at: {}, final: {}, journal: [], from: 0, strays: [], soft: null, fresh: null, started: false });
 const size = (f) => f.themes * VALUES.length;  // questions in the fight
 // Themes that cannot be removed: already played or being played now.
@@ -32,7 +32,9 @@ const PEOPLE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !globalTh
 const firstFight = () => (PEOPLE ? fight('Саша Рябинина', 'Саша Клёнов', 'Екатерина Ольховская', 'Игорь Тихонов') : fight(SNUFKIN, LITTLE_MY, MOOMIN, SNORKMAIDEN));
 // These are not a first and a last name.
 const WHOLE = [LITTLE_MY, MOOMINMAMMA, SNUFKIN, MOOMINPAPPA, MOOMIN, HEMULEN, SNORKMAIDEN, SNIFF];
-let T = { fights: [firstFight()], sheet: null };
+// The rest is in pages.js: who is here, who plays next. sample: nobody has entered a name yet.
+let T = { ...newSet(), fights: [firstFight()], sheet: null, sample: !SIM };
+if (SIM) T.players = simPeople().slice(0, 7);
 
 // ---- Names: "Саша Рябинина" is just "Саша", unless another player of the fight has the same first name ----
 const plain = (s) => s.trim().toLowerCase().replaceAll('ё', 'е');
@@ -48,12 +50,26 @@ function shortName(f, seat, spoken = false) {
 }
 
 // ---- Kept on this computer after every change ----
-const STORE = 'kirjuri', KEPT = ['n', 'seats', 'themes', 'status', 'log', 'marks', 'moved', 'at', 'final', 'sent'];
+const STORE = 'kirjuri', KEPT = ['n', 'seats', 'themes', 'status', 'log', 'marks', 'moved', 'at', 'final', 'sent', 'planned'];
 let stored = '', mayStore = !SIM;
+const SET = ['name', 'players', 'away', 'ready', 'since', 'next', 'sample'];
+const pack = () => JSON.stringify({ v: 1, fights: T.fights.map((f) => Object.fromEntries(KEPT.map((k) => [k, f[k]]))), sheet: T.sheet, current, nextId, set: Object.fromEntries(SET.map((k) => [k, T[k]])) });
+function load(text) {
+  const d = JSON.parse(text), fights = d.fights.map((x) => ({ ...fight(...x.seats), ...x }));
+  fights.forEach(replay);
+  // For a day several fights could be added ahead; only one waits now.
+  const spare = fights.filter((f) => !isPlayed(f)).slice(1), shown = fights[d.current];
+  spare.forEach((f) => fights.splice(fights.indexOf(f), 1));
+  // Kept before there were pages: whoever has played is here.
+  const set = d.set || { ...newSet(), players: [...new Set(fights.filter(isPlayed).flatMap((f) => f.seats).filter(Boolean))], sample: !fights.some(isPlayed) };
+  set.name = set.name?.replace(/^Бои (?=\d)/, 'Игра ');
+  T = { ...newSet(), ...set, fights: fights.length ? fights : [firstFight()], sheet: d.sheet };
+  current = Math.max(0, spare.includes(shown) ? T.fights.length - 1 : T.fights.indexOf(shown));
+  nextId = Math.max(nextId, d.nextId);
+}
 function store() {
   if (!mayStore) return;
-  const fights = T.fights.map((f) => Object.fromEntries(KEPT.map((k) => [k, f[k]])));
-  const text = JSON.stringify({ v: 1, fights, sheet: T.sheet, current, nextId });
+  const text = pack();
   if (text === stored) return;
   try { localStorage.setItem(STORE, text); stored = text; } catch (e) { toast(`Не удалось сохранить бой: ${e.message}`); }
 }
@@ -61,11 +77,7 @@ function restore() {
   const text = SIM ? null : localStorage.getItem(STORE);
   if (!text) return;
   try {
-    const d = JSON.parse(text), fights = d.fights.map((x) => ({ ...fight(...x.seats), ...x }));
-    fights.forEach(replay);
-    T = { fights: fights.length ? fights : [firstFight()], sheet: d.sheet };
-    current = d.current;
-    nextId = d.nextId;
+    load(text);
   } catch (e) {
     localStorage.setItem(`${STORE}-broken-${Date.now()}`, text);  // never lose it, even if it cannot be read
     toast('Сохранённые бои не читаются, копия оставлена в браузере');
@@ -649,7 +661,10 @@ const ACTIONS = {
     if (autoNext && f && f.status !== 'done' && isOut(f) && mode(f) === 'idle') addMove({ type: 'next', over: null });  // it is waiting just for this
     try { localStorage.setItem('kirjuri-auto-next', autoNext ? 'yes' : 'no'); } catch { /* until the page is closed */ }
   },
-  view: (d) => { view = d.v; editing = false; },
+  view: (d) => {
+    if (d.v === 'fight' && tabStarts()) return PAGE_ACTIONS['start-next']();
+    view = d.v; editing = false; asked = false;
+  },
   start: () => {
     if (locked('start')) return refuse('старт', '«Старт»');
     if (app.base.state === 'answering' && !target()) app.base.reset();  // the number is still shown, but it is dealt with
@@ -720,7 +735,7 @@ const ACTIONS = {
     if (telling) { telling = null; synth.cancel(); }  // the score of the previous fight
     picked = null;
     const f = F();
-    T.fights[current] = { ...fight(...f.seats), themes: f.themes, n: f.n };
+    T.fights[current] = { ...fight(...f.seats), themes: f.themes, n: f.n, planned: f.planned };
     undo = [];
     app.base.set('idle');
     room.begin(F());
@@ -757,8 +772,9 @@ const ACTIONS = {
   },
   edit: () => { editing = true; view = 'setup'; },
   cancel: () => { editing = false; view = 'fight'; },
-  // Ends the fight early and opens the form of the next one.
-  another: () => { ACTIONS.finish(); editing = false; },
+  // Ends the fight early and goes on to choose who plays next.
+  another: () => { ACTIONS.finish(); editing = false; view = 'fights'; },
+  ...PAGE_ACTIONS,
   // Filled in by base.js and sheet.js
   'base-connect': () => app.link?.connect(),
   'base-close': () => app.link?.close(),
@@ -789,10 +805,10 @@ systemLight.addEventListener('change', () => { showTheme(); render(); });
 const speechSwitch = (act, name, full, modes, now, tip, [on, off] = ['voice', 'mute']) => `<button class="voice" data-act="${act}" aria-pressed="${now !== 'off'}" data-tip="${tip}" aria-label="${full}: ${modes.find(([k]) => k === now)[1]}">${icon(now === 'off' ? off : on)}<span><i>${full}</i><u>${name}</u><s>: </s><span class="modes">${modes.map(([k, text]) => `<b class="${k === now ? 'now' : ''}">${text}</b>`).join('')}</span></span></button>`;
 function renderTop() {
   const link = app.link?.state || ['--muted', 'База'], sheet = app.sheet?.state() || ['--muted', 'Таблица'], ready = app.sheet?.ready;
-  const [shade, now, then] = THEME_MODES[themeMode];
-  part('#links', `<button class="voice auto-next" data-act="auto-next" aria-pressed="${autoNext}" data-tip="${TIPS.next[autoNext ? 1 : 0]}" aria-label="Время вышло: сразу следующий вопрос">${icon('after')}<span>Время вышло → дальше</span></button>
+  const [shade, now, then] = THEME_MODES[themeMode], inFight = view === 'fight' || view === 'setup';  // what the app says and when it goes on matters only in a fight
+  part('#links', `${!inFight ? '' : `<button class="voice auto-next" data-act="auto-next" aria-pressed="${autoNext}" data-tip="${TIPS.next[autoNext ? 1 : 0]}" aria-label="Время вышло: сразу следующий вопрос">${icon('after')}<span>Время вышло → дальше</span></button>
     ${speechSwitch('voice', 'Имя', 'Имя вслух', Object.entries(VOICE).map(([k, v]) => [k, v[1]]), voice.mode, VOICE[voice.mode][2])}
-    ${speechSwitch('score-mode', 'Счёт', 'Напоминать о счёте', Object.entries(SCORE).map(([k, v]) => [k, v.label]), scoreMode, SCORE[scoreMode].tip, ['bell', 'bell-off'])}
+    ${speechSwitch('score-mode', 'Счёт', 'Напоминать о счёте', Object.entries(SCORE).map(([k, v]) => [k, v.label]), scoreMode, SCORE[scoreMode].tip, ['bell', 'bell-off'])}`}
     <button class="voice shade" data-act="theme" aria-label="Тема: ${now}" data-tip="Тема: ${now}. Нажмите, чтобы стала ${then}.">${icon(shade)}</button>
     ${SIM ? '<button data-act="open-link" class="fixed connected" title="База подключена" disabled>База ✓</button>' : `<button data-act="open-link" class="${app.link?.connected ? 'connected' : 'off'}" style="--c:var(${link[0]})" title="${esc(link[1])}" aria-label="${esc(link[1])}">${app.link?.connected ? 'База ✓' : 'Нет базы'}</button>`}
     <button data-act="open-link" style="--c:var(${sheet[0]})" ${ready ? '' : `data-tip="${TIPS.sheet}"`}>${ready ? esc(sheet[1]) : '<s>Таблица</s>'}</button>`);
@@ -912,7 +928,7 @@ function floorHtml(f) {
     ${where}<div class="what"><b class="who">${title}</b><span class="note">${note}</span></div>${cls === 'p' ? latesHtml(target(f)) : ''}${where && barButton(f)}${tools}</section>`;
   if (f.status === 'done') {
     return bar('', '', '', 'Бой завершён', sentText(f), `<div class="idle">${app.sheet?.ready ? `<button class="${f.sent?.key === blockKey(f) ? '' : 'primary'}" data-act="sheet-write">Записать в таблицу</button>` : ''}
-      <button data-act="view" data-v="setup">Следующий бой</button><button data-act="reopen">Вернуться к правке</button></div>`);
+      ${f === past().at(-1) && !going() ? `<button data-act="view" data-v="fights" title="Открыть «Бои» и выбрать, кто играет дальше">Состав на бой ${nextNumber()}</button>` : ''}<button data-act="reopen">Вернуться к правке</button></div>`);
   }
   const a = target(f), big = a && (a.id === f.fresh || a.id === picked), state = app.base.state, over = f.q >= size(f);
   // The two arrows are never chosen by themselves: either the whole place is, or a big button.
@@ -1020,7 +1036,7 @@ function statsHtml(f) {
 function seatsHtml(f) {
   const on = target(f);
   return f.seats.map((name, i) => {
-    if (!name) return `<div class="seat empty" ${seatStyle(i)}><span class="p">P${i + 1}</span><span class="n">Никого</span></div>`;
+    if (!name) return `<div class="seat empty" ${seatStyle(i)}><span class="p">P${i + 1}</span><span class="n" aria-label="Никого">—</span></div>`;
     const s = seatStats(f, i), v = valueStats(f, i), strays = f.log.some((e) => e.type === 'buzz' && e.seat === i);
     const hit = performance.now() - hits[i] < 250;
     const foot = !f.started && f.log.length ? (strays ? '<b title="Кнопка работает">✓</b>' : '') : '';
@@ -1247,7 +1263,7 @@ function renderFight() {
   }
   if (SIM) { part('#sim', simHtml()); drawLog(); }
   const small = (act, text, key = '') => `<button class="quiet" data-act="${act}" data-tip="${TIPS[act]}" aria-label="${text}" ${act === 'undo' && !undo.length ? 'disabled' : ''}>${icon(act)}<span>${text}</span>${key && ` <kbd>${key}</kbd>`}</button>`;
-  part('#fhead', `<h1>${f.n} бой</h1>${f.status === 'done' ? '' : small('edit', 'Имена и номер')
+  part('#fhead', `${navHtml(f)}${f.status === 'done' ? '' : small('edit', 'Имена и номер')
     + (f.log.length ? small('undo', 'Отменить', 'U') + small('cut', 'Снять вопрос', 'X') : '')}${doubtHtml(f)}`);  // the fight is finished from the bar, after the last question
   noticeMove(f);
   const said = app.base.state === 'running' && !still.matches ? $('.floor .said') : null, left = said && copyOf(said);
@@ -1363,48 +1379,49 @@ function showClock() {
   ticked = n;
 }
 
-// ---- The form: a new fight, or the names and number of this one ----
+// ---- The form: the names and number of this fight ----
 function setupHtml() {
-  const f = editing ? F() : null, last = T.fights.at(-1), seats = (f || last).seats;
-  const names = [...new Set(T.fights.flatMap((x) => x.seats).filter(Boolean))].sort();
-  const picks = seats.map((p, i) => `<label class="pick" ${seatStyle(i)}>P${i + 1}<input name="p${i}" value="${esc(p)}" list="names" autocomplete="off" placeholder="Никого"></label>`).join('');
-  return `<form class="next" id="lineup"><div class="head"><h1>${f ? `${f.n} бой: имена и номер` : 'Новый бой'}</h1></div>
+  const f = F(), names = [...new Set([...present(), ...absent(), ...f.seats])].filter(Boolean).sort(byName);
+  const picks = f.seats.map((p, i) => `<label class="pick" ${seatStyle(i)}>P${i + 1}<input name="p${i}" value="${esc(p)}" list="names" autocomplete="off" placeholder="—"></label>`).join('');
+  return `<form class="next" id="lineup"><div class="head"><h2>Бой ${f.n}: имена и номер</h2></div>
       <div class="picks">${picks}</div><datalist id="names">${names.map((n) => `<option>${esc(n)}</option>`).join('')}</datalist>
-      <div class="go"><label>Номер боя <input name="n" type="number" min="1" max="99" required value="${f?.n ?? last.n + 1}"></label>
-        ${f ? '' : `<label>Тем <input name="themes" type="number" min="1" max="${MAX_THEMES}" required value="${last.themes}"></label>`}
-        <button class="primary">${f ? 'Сохранить' : 'Начать бой'}</button>
-        <button type="button" class="quiet" data-act="cancel">${f ? 'Отмена' : 'Назад к бою'}</button>
-        ${f?.answers.length ? '<button type="button" class="quiet" data-act="another">Закончить этот бой и начать новый</button>' : ''}</div></form>
+      <div class="go"><label>Номер боя <input name="n" type="number" min="1" max="99" required value="${f.n}"></label>
+        <button class="primary">Сохранить</button>
+        <button type="button" class="quiet" data-act="cancel">Отмена</button>
+        ${f.answers.length ? '<button type="button" class="quiet" data-act="another">Закончить этот бой и начать новый</button>' : ''}</div></form>
     ${SIM ? '' : '<p class="hint foot"><a href="?sim">Попробовать с эмуляцией</a>, без базы. Бои в эмуляции не сохраняются.</p>'}`;
 }
 document.addEventListener('submit', (e) => {
   if (e.target.id !== 'lineup') return;
   e.preventDefault();
-  const d = new FormData(e.target), f = editing ? F() : null, n = +d.get('n');
-  const seats = [0, 1, 2, 3].map((i) => d.get(`p${i}`).trim().replace(/\s+/g, ' ')), named = seats.filter(Boolean);
+  const d = new FormData(e.target), f = F(), n = +d.get('n');
+  const seats = [0, 1, 2, 3].map((i) => tidy(d.get(`p${i}`))), named = seats.filter(Boolean);
   if (!named.length) return toast('Нужен хотя бы один игрок');
   const twin = named.find((p, i) => named.some((x, k) => k < i && sameName(x, p)));
   if (twin) return toast(`Два игрока записаны одинаково: ${twin}. Добавьте одному фамилию или букву, чтобы их различать.`);
-  if (app.sheet?.ready && T.fights.some((x) => x !== f && x.n === n)) return toast(`${n} бой уже есть`);
-  if (f) {
-    const lost = f.seats.find((p, i) => p && !seats[i] && f.log.some((x) => x.seat === i));
-    if (lost) return toast(`У игрока уже есть нажатия: ${lost}`);
-    Object.assign(f, { n, seats });
-    replay(f);
-    view = 'fight';
-  } else {
-    T.fights.push({ ...fight(...seats), n, themes: +d.get('themes') });
-    ACTIONS.open({ i: T.fights.length - 1 });
-  }
+  if (T.fights.some((x) => x !== f && x.n === n)) return toast(`Бой ${n} уже есть`);
+  const lost = f.seats.find((p, i) => p && !seats[i] && f.log.some((x) => x.seat === i));
+  if (lost) return toast(`У игрока уже есть нажатия: ${lost}`);
+  const was = f.seats;
+  Object.assign(f, { n, seats });
+  replay(f);
+  corrected(was, seats);
+  named.forEach(come);
+  Object.assign(T, { next: null, sample: false });
+  view = 'fight';
   editing = false;
   render();
 });
 
 function render() {
   if (app.second || room.skipping) return;
+  settle();
   renderTop();
   if (view === 'fight') renderFight();
-  else { part('#fhead', ''); setMain(setupHtml()); }
+  else {
+    part('#fhead', navHtml(F()));
+    if (view === 'setup') setMain(setupHtml()); else { if (!$('#page')) setMain('<div id="page"></div>'); renderPage($('#page')); }
+  }
   store();
 }
 

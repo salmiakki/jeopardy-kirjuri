@@ -1,0 +1,283 @@
+// The page beside the fight: who is here and who plays next («Бои»).
+// Loaded before app.js, which draws them; everything here is called after both have loaded.
+'use strict';
+
+// ---- People ----
+// T.players: everybody who has been here in this set of fights; T.away: those of them who are not here now.
+// People: all the names ever entered on this computer, to be picked with one click. No name is written in the code.
+const PEOPLE_STORE = 'kirjuri-people';
+const readStore = (key) => { try { return SIM ? [] : JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } };
+const writeStore = (key, value) => { if (!mayStore) return true; try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { toast(`Не удалось сохранить: ${e.message}`); return false; } };
+let people = null;  // { name, fights, last, was: other spellings, forgotten }
+const regulars = () => people ??= SIM ? simPeople().map((name, i, all) => ({ name, fights: all.length - i })) : readStore(PEOPLE_STORE);
+const tidy = (s) => s.trim().replace(/\s+/g, ' ');
+const today = () => new Date().toLocaleDateString('ru', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const newSet = (name = `Игра ${today()}`) => ({ name, players: [], away: [], ready: false, since: {}, next: null });
+const regularOf = (name) => regulars().find((x) => [x.name, ...x.was || []].some((n) => sameName(n, name)));
+const isSample = (name) => WHOLE.includes(name) || firstFight().seats.includes(name);  // never among the usual ones
+function remember(name, fights = 0) {
+  if (SIM || isSample(name)) return;
+  const p = regularOf(name) || (regulars().push({ name, fights: 0 }), regulars().at(-1));
+  p.fights += fights; p.last = Date.now(); p.forgotten = false;
+  writeStore(PEOPLE_STORE, regulars());
+}
+// By the surname, the last word of the name; then by the first name.
+const surname = (name) => name.split(' ').at(-1);
+const byName = (a, b) => surname(a).localeCompare(surname(b), 'ru') || a.localeCompare(b, 'ru');
+const often = () => regulars().filter((x) => !x.forgotten).sort((a, b) => b.fights - a.fights || byName(a.name, b.name)).map((x) => x.name);
+const present = () => T.players.filter((p) => !T.away.includes(p));
+// Have not been here today, the ones who come most often first. Those who have left stay on the list of today.
+const absent = () => often().filter((n) => !T.players.some((p) => sameName(p, n)));
+
+// ---- The next fight ----
+const isPlayed = (f) => f.log.length > 0 || f.status === 'done';
+const past = () => T.fights.filter(isPlayed);
+const blank = () => { const f = T.fights.at(-1); return f && !isPlayed(f) ? f : null; };  // there is always a fight to show, even before the first one
+const going = () => T.fights.find((f) => isPlayed(f) && f.status !== 'done');
+const nextNumber = () => blank()?.n ?? (T.fights.at(-1)?.n ?? 0) + 1;
+
+// "2–3" for two players who share the second and third places; the average, 2.5, is for the sums.
+function placeText(f, seat) {
+  const mine = seatStats(f, seat).total, all = f.seats.flatMap((p, i) => (p ? [seatStats(f, i).total] : []));
+  const first = all.filter((x) => x > mine).length + 1, last = first + all.filter((x) => x === mine).length - 1;
+  return first === last ? String(first) : `${first}–${last}`;
+}
+const won = (f, seat) => /^1(–|$)/.test(placeText(f, seat));
+function places(f) {
+  const t = f.seats.map((p, i) => (p ? seatStats(f, i).total : NaN));  // NaN: an empty seat never ranks
+  return t.map((x) => t.filter((y) => y > x).length + (t.filter((y) => y === x).length + 1) / 2);
+}
+
+// The line-up of a fight that was opened (`planned`) stays until the first press: one can come back here and change it.
+const nextSeats = () => { const b = blank(), here = present(); return T.next || (b?.planned ? b.seats.map((p) => (here.includes(p) ? p : '')) : ['', '', '', '']); };
+const tally = (f, by) => f.seats.filter(Boolean).forEach((p) => { const r = regularOf(p); if (r) r.fights = Math.max(0, r.fights + by); });
+// The next fight, with the line-up of the page. One that nobody has begun is used again.
+function nextFight() {
+  const seats = [...nextSeats()], n = nextNumber();
+  let f = blank();
+  if (f?.planned) tally(f, -1);
+  if (!f) T.fights.push(f = { ...fight(), n });
+  Object.assign(f, { seats, planned: true });
+  replay(f);
+  seats.filter(Boolean).forEach((p) => remember(p, 1));
+  Object.assign(T, { next: null, sample: false });
+  return f;
+}
+
+// The same person under another spelling is still one: «ё» and «е», spaces, capital letters.
+const find = (name) => T.players.find((x) => sameName(x, name)) || regularOf(name)?.name;
+function come(name) {
+  const p = find(name) || name;
+  if (!T.players.includes(p)) T.players.push(p);
+  else if (!T.away.includes(p)) return false;
+  T.away = T.away.filter((x) => x !== p);
+  T.since[p] = past().length;
+  remember(p);
+  return true;
+}
+function leave(p) {
+  if (gathering()) { T.players = T.players.filter((x) => x !== p); delete T.since[p]; } else T.away.push(p);
+  T.next = T.next && T.next.map((x) => (x === p ? '' : x));
+}
+const isUnused = (p) => !T.fights.some((f) => isPlayed(f) && f.seats.includes(p));
+// Names typed in one go: a list from a message, separated by commas or new lines.
+const typed = (s) => s.split(/[,;\n]/).map(tidy).filter(Boolean);
+
+// The names of a fight were corrected in its form. A new name in place of one that nobody knows was a slip:
+// that one is not here. Somebody known stays here: another person took the seat.
+function corrected(was, now) {
+  was.forEach((p, i) => {
+    if (!p || !now[i] || now.includes(p) || !T.players.includes(p) || !isUnused(p) || T.fights.some((f) => f.seats.includes(p))) return;
+    const old = regularOf(p);
+    if (find(now[i]) || (old && old.fights > 1)) return;
+    T.players = T.players.map((x) => (x === p ? now[i] : x));
+    T.since[now[i]] = T.since[p] || 0;
+    delete T.since[p];
+    if (old) { people = regulars().filter((x) => x !== old); remember(now[i], old.fights); }
+  });
+}
+// What follows from the first press of a fight. If it was played under the names it opened with, these are the players.
+function settle() {
+  if (!T.sample || !T.fights.some(isPlayed)) return;
+  T.players = [...new Set([...T.players, ...T.fights.filter(isPlayed).flatMap((f) => f.seats)])].filter(Boolean);
+  T.sample = false;
+}
+
+// Another name for the same person, in the fights of this set too.
+function rename(from, to) {
+  for (const f of T.fights) f.seats = f.seats.map((p) => (p === from ? to : p));
+  T.players = T.players.map((p) => (p === from ? to : p));
+  T.away = T.away.map((p) => (p === from ? to : p));
+  T.next = T.next && T.next.map((p) => (p === from ? to : p));
+  if (from in T.since) { T.since[to] = T.since[from]; delete T.since[from]; }
+  const p = regulars().find((x) => x.name === from);
+  if (p) { p.was = [...p.was || [], from]; p.name = to; }
+}
+
+// ---- «Бои» ----
+const manyFights = (n) => `${n} ${plural(n, 'бой', 'боя', 'боёв')}`;
+let sought = '';  // what is typed in the field: the list shows only those
+let cursor = null;  // the row the arrows are on: a name, or NEW, the row that adds what is typed
+const NEW = '+';
+// One field and one column of names, the same before the first fight and later. The focus stays in the field.
+const pool = () => (gathering() ? [...often(), ...T.players.filter((p) => !regularOf(p) || regularOf(p).forgotten)] : [...absent(), ...T.away]).sort(byName);
+function rows() {
+  const q = plain(sought), list = pool().filter((p) => !q || plain(p).startsWith(q) || plain(p).split(' ').some((w) => w.startsWith(q)));
+  return q && !find(sought) ? [...list, NEW] : list;
+}
+const pointed = (list = rows()) => (list.includes(cursor) ? cursor : sought ? list[0] : null);
+function pickHtml() {
+  const list = rows(), at = pointed(list), here = present();
+  const row = (p, i) => `<button type="button" role="option" id="who-${i}" tabindex="-1" class="${p === at ? 'at' : ''}" aria-selected="${here.includes(p)}" ${p === NEW ? `data-act="add" data-p="${esc(tidy(sought))}">Добавить: ${esc(tidy(sought))}` : `data-act="${here.includes(p) ? 'leave' : 'come'}" data-p="${esc(p)}">${esc(p)}`}</button>`;
+  return `<form id="who"><input name="n" role="combobox" aria-expanded="true" aria-controls="who-list" ${at ? `aria-activedescendant="who-${list.indexOf(at)}"` : ''} placeholder="${gathering() ? 'Найти или вписать' : 'Добавить ещё'}" aria-label="Кто пришёл: найти в списке или вписать нового" autocomplete="off">
+    <div id="who-list" role="listbox" aria-label="Игроки" aria-multiselectable="true">${list.map(row).join('') || `<p class="hint">${sought ? 'Уже здесь' : gathering() ? 'Впишите имена. В следующий раз их можно будет выбрать' : 'Впишите имя'}</p>`}</div></form>`;
+}
+
+// Before the first fight the names stay where they are and are only marked, so that one can go through them quickly.
+// The fight beside them is there as soon as somebody has come. T.ready: it has been opened.
+const gathering = () => !T.ready && !past().length;
+function gatherHtml() {
+  const n = present().length, key = (k, text) => `<span><kbd>${k}</kbd> ${text}</span>`;
+  return `<section class="gather"><h3>Кто пришёл: ${n}</h3>
+    ${pickHtml()}
+    <p class="hint keys">${key('↑', '')}${key('↓', 'выбрать')}${key('Enter', 'или')}${key('пробел', 'отметить')}</p>
+    <p class="links-of"><button class="link" data-act="unmark" ${n ? '' : 'disabled'}>Сбросить отметки</button>${SIM ? '' : '<button class="link" data-act="people">Список игроков…</button>'}</p></section>`;
+}
+
+function fightsHtml() {
+  const seats = nextSeats(), here = present(), now = going(), n = nextNumber();
+  const count = Object.fromEntries(T.players.map((p) => [p, past().filter((f) => f.seats.includes(p)).length]));
+  const byFights = (a, b) => count[a] - count[b] || byName(a, b), listed = [...here].sort(byFights);  // whoever has played less is higher
+  const person = (p) => {
+    const total = count[p];
+    const left = T.away.includes(p);
+    return `<li class="${left ? 'left' : ''}"><i>${left ? '' : `${listed.indexOf(p) + 1}.`}</i><span title="${esc(p)}">${esc(p)}</span><b>${total ? manyFights(total) : ''}</b><button role="switch" aria-checked="${!left}" data-act="${left ? 'come' : 'leave'}" data-p="${esc(p)}" aria-label="${esc(p)} играет"></button></li>`;
+  };
+  const cards = seats.map((p, k) => `<label class="pick" ${seatStyle(k)}><span>P${k + 1}</span><select data-next="${k}" aria-label="P${k + 1}"><option value="" aria-label="Никого">—</option>${[...here].sort(byName).map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>`).join('');
+  const some = seats.filter(Boolean).length;
+  // In the order they were played. The whole row opens the fight, not only its button.
+  const played = (f, i) => `<tr class="${f === now ? 'now' : ''}" data-act="open" data-i="${i}"><th scope="row">${f.n}</th>${f.seats.map((p, k) =>
+    `<td>${p ? `<div><span title="${esc(p)}">${esc(p)}</span><b class="${won(f, k) && f.status === 'done' ? 'won' : ''}">${num(seatStats(f, k).total)}</b></div>` : ''}</td>`).join('')}<td><button class="quiet" data-act="open" data-i="${i}" aria-label="Открыть бой ${f.n}">Открыть</button></td></tr>`;
+  const rows = T.fights.map((f, i) => (isPlayed(f) ? played(f, i) : '')).join('');
+  const seatHeads = [0, 1, 2, 3].map((k) => `<th scope="col" ${seatStyle(k)}>P${k + 1}</th>`).join('');
+  const head = `<div class="head"><h2 class="set-name">${esc(T.name)}</h2></div>`;
+  const first = gathering(), people = first ? gatherHtml() : `<section class="people" aria-label="Кто здесь">
+      <ul>${[...listed, ...[...T.away].sort(byFights)].map(person).join('')}</ul>
+      ${pickHtml()}${SIM ? '' : '<p class="links-of"><button class="link" data-act="people">Список игроков…</button></p>'}</section>`;
+  return `${head}
+    <div class="setup ${first ? 'first' : ''}">${people}
+    <div>${first && !here.length ? '' : `<section class="next"><div class="head"><h3>Следующий: бой ${n}</h3></div>
+      <div class="picks">${cards}</div>
+      <div class="go">${now ? `<button class="primary add" data-act="open" data-i="${T.fights.indexOf(now)}">Продолжить бой ${now.n}</button>` : `<button class="primary add" data-act="start-next" ${some ? '' : 'disabled'}>Начать бой ${n}${first ? '<kbd>⌘ Enter</kbd>' : ''}</button>`}<span class="warn">${some || now ? '' : 'Выберите, кто играет'}</span></div></section>`}
+    ${rows ? `<section class="history"><h3>Сыграно</h3><div class="scroll"><table class="played"><thead><tr><th scope="col" aria-label="Бой"></th>${seatHeads}<td></td></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''}</div></div>`;
+}
+
+const PAGES = { fights: fightsHtml };
+// Drawn piece by piece, so that what is typed, the focus and the place on the page survive.
+let asked = false;  // the field has the focus as soon as the page asks who has come
+function renderPage(el) {
+  const fresh = document.createElement('div');
+  fresh.innerHTML = PAGES[view]();
+  sync(el, fresh);
+  const ask = view === 'fights' && gathering();
+  if (ask && !asked) $('#who').n.focus({ preventScroll: true });
+  asked = ask;
+  if (el.querySelector('[data-next]')) nextSeats().forEach((p, k) => { el.querySelector(`[data-next="${k}"]`).value = p; });
+}
+// The tab of a fight that nobody has started does the same as «Начать бой N», with the line-up on the page.
+// Not if its names were typed in by hand before anybody was marked, or if the emulator is already at it.
+const tabStarts = () => view === 'fights' && F() === blank() && !going() && present().length > 0
+  && !(gathering() && !T.sample) && !(room.tasks.length && room.fight === F());
+// The way between the pages, in the top bar. The room for the number is kept.
+const navHtml = (f) => {
+  const at = view === 'setup' ? 'fight' : view, off = tabStarts() && !nextSeats().some(Boolean), b = (v, text) => `<button data-act="view" data-v="${v}" ${off && v === 'fight' ? 'disabled' : ''} ${v === at ? 'aria-current="page"' : ''}>${text}</button>`;
+  return `<nav class="pages ${view === 'fight' && doubts(f).length ? 'beside-doubt' : ''}" aria-label="Разделы">${b('fights', 'Бои')}<h1>${b('fight', `Бой ${f.n}`)}</h1></nav>`;
+};
+
+// ---- What the buttons do ----
+const PAGE_ACTIONS = {
+  come: (d) => { come(d.p); afterPick(d.p); },
+  add: (d) => { come(d.p); toast(`Новый игрок: ${d.p}`); afterPick(d.p); },
+  leave: (d) => leave(d.p),
+
+  unmark: () => { T.players = []; T.since = {}; T.next = null; cursor = null; },
+  'start-next': () => {
+    if (going() || !nextSeats().some(Boolean)) return;
+    const f = nextFight();
+    T.ready = true;
+    ACTIONS.open({ i: T.fights.indexOf(f) });
+  },
+  people: () => {
+    listPeople();
+    $('#dlg-people').returnValue = 'cancel';
+    $('#dlg-people').showModal();
+  },
+};
+function listPeople() {
+  $('#people-list').innerHTML = regulars().filter((x) => !x.forgotten).sort((a, b) => byName(a.name, b.name)).map((x) => `<li><input value="${esc(x.name)}" data-was-name="${esc(x.name)}" aria-label="Имя"><button type="button" class="quiet" data-forget aria-label="Забыть: ${esc(x.name)}" title="Забыть. На сыгранные бои не влияет">×</button></li>`).join('');
+}
+function afterPick(p) {
+  cursor = gathering() ? find(p) : null;
+  sought = $('#who').n.value = '';
+}
+document.addEventListener('input', (e) => { if (e.target.closest('#who')) { sought = /[,;]/.test(e.target.value) ? '' : e.target.value.trim(); cursor = null; render(); } });
+// A press on a row leaves the focus in the field, so that the keyboard goes on from there.
+document.addEventListener('mousedown', (e) => { if (e.target.closest?.('#who-list')) { e.preventDefault(); $('#who').n.focus({ preventScroll: true }); } });
+document.addEventListener('keydown', (e) => {
+  if (view !== 'fights' || document.querySelector('dialog[open]')) return;
+  if (gathering() && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); PAGE_ACTIONS['start-next'](); return render(); }
+  const field = e.target;
+  if (!field.closest?.('#who') || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+  const list = rows(), i = list.indexOf(pointed(list));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') cursor = list[e.key === 'ArrowDown' ? (i + 1) % list.length : (i <= 0 ? list.length : i) - 1] ?? null;
+  else if (e.key === ' ' && !field.value && i >= 0) return e.preventDefault(), take(list[i]);
+  else if (e.key === 'Escape') { if (!field.value) return field.blur(); field.value = sought = ''; cursor = null; } else return;
+  e.preventDefault();
+  render();
+  $('#who-list .at')?.scrollIntoView({ block: 'nearest' });
+});
+// What Enter does with a row. Somebody found by typing is only marked: a second Enter would take the mark off.
+function take(p) {
+  if (p === NEW) PAGE_ACTIONS.add({ p: tidy(sought) });
+  else if (sought) { if (!come(p)) toast(`${p}: уже здесь`); afterPick(p); } else if (present().includes(p)) leave(p); else { come(p); afterPick(p); }
+  render();
+  $('#who-list .at')?.scrollIntoView({ block: 'nearest' });
+}
+document.addEventListener('paste', (e) => {  // a list with a name on each line: the field itself would glue them together
+  const text = e.clipboardData?.getData('text') || '';
+  if (!e.target.closest?.('#who') || !text.includes('\n')) return;
+  e.preventDefault();
+  e.target.value = typed(text).join(', ');
+  sought = '';
+  render();
+});
+document.addEventListener('submit', (e) => {
+  if (e.target.id !== 'who') return;
+  e.preventDefault();
+  const field = e.target.n, names = typed(field.value);
+  if (names.length < 2 && !/[,;]/.test(field.value)) { const p = pointed(); if (p) take(p); else if (names.length) { toast(`${find(names[0])}: уже здесь`); afterPick(names[0]); render(); } return; }
+  for (const name of names) if (!come(name)) toast(`${find(name)}: уже здесь`);
+  field.value = sought = ''; cursor = null;
+  render();
+  field.focus();
+});
+document.addEventListener('change', (e) => {
+  if (!e.target.dataset.next) return;
+  // Picking someone who already has a seat swaps the two.
+  const seats = [...nextSeats()], k = +e.target.dataset.next, other = e.target.value ? seats.indexOf(e.target.value) : -1;
+  if (other >= 0) seats[other] = seats[k];
+  seats[k] = e.target.value;
+  T.next = seats;
+  render();
+});
+document.querySelector('#people-list').addEventListener('click', (e) => e.target.closest('[data-forget]')?.parentElement.remove());
+document.querySelector('#dlg-people').addEventListener('close', () => {
+  if ($('#dlg-people').returnValue !== 'ok') return;
+  const rows = [...document.querySelectorAll('#people-list input')].map((x) => [x.dataset.wasName, tidy(x.value) || x.dataset.wasName]);
+  const twin = rows.find(([, a], i) => rows.some(([, b], k) => k < i && sameName(a, b)));
+  if (twin) { toast(`Два игрока записаны одинаково: ${twin[1]}`); $('#dlg-people').showModal(); return; }
+  for (const x of regulars()) if (!rows.some(([was]) => was === x.name)) x.forgotten = true;
+  for (const [was, now] of rows) if (was !== now) rename(was, now);
+  writeStore(PEOPLE_STORE, regulars());
+  render();
+});
