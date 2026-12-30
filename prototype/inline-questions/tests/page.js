@@ -8,6 +8,7 @@
     await until(() => { try { return app_('Boolean(F() && app.base)') && globalThis.openPack; } catch { return false; } }, 'the fight and the left side');
     document.head.insertAdjacentHTML('beforeend', '<style>* { transition: none !important; }</style>');  // headless Chrome with virtual time does not move them
     await wait(300);
+    same('answers are hidden at first', [hiding, document.querySelector('#hide').ariaPressed], [true, 'true']);
     const { LINES } = await import('./made-up-pack.mjs');
     if (sim) {
       await until(() => PACK.themes.length, 'the questions of the emulator');

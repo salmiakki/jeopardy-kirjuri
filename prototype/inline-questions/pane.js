@@ -278,7 +278,9 @@ document.addEventListener('click', (e) => {
 });
 function setHiding(on) { hiding = on; opened.delete(keyOf(q)); if (on && was !== null && !opened.has(keyOf(was))) { was = null; drawWas(); } $('#hide').ariaPressed = on; }
 $('#hide').onclick = (e) => { setHiding(!hiding); try { localStorage.setItem('kirjuri-pack-hide', hiding ? 'yes' : 'no'); } catch { /* until the page is closed */ } light(); e.currentTarget.blur(); };
-try { setHiding(localStorage.getItem('kirjuri-pack-hide') === 'yes'); } catch { /* shown */ }
+let keptHide;
+try { keptHide = localStorage.getItem('kirjuri-pack-hide'); } catch { /* the usual */ }
+setHiding(keptHide !== 'no');  // hidden, unless the host has chosen otherwise
 $('#original').addEventListener('click', (e) => { if (document.body.dataset.hide === 'all' && (!document.body.classList.contains('source') || e.target.closest('.cover.now'))) { opened.add(keyOf(q)); light(); } });
 const setOnly = (on) => { chosen = on ? 'one' : 'theme'; drawn = ''; show(); };
 $('#only').addEventListener('change', (e) => {
