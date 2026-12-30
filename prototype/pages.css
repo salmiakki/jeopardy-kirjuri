@@ -79,21 +79,27 @@
 @container (max-width: 800px) { #page .history table { font-size: 13px; } }
 #page > .note + .scroll { margin-top: 14px; }
 /* The names stay at the left edge when the table is scrolled. The shadow is there only while something is under them. */
-#page .grid { border-collapse: separate; border-spacing: 0; } #page .grid :is(th, td):not(.gap) { border-width: 0 1px 1px 0; } #page .grid thead tr:first-child > :not(.gap) { border-top-width: 1px; } #page .grid :is(tr > :first-child, .gap + *) { border-left-width: 1px; }
-#page .grid tr > :first-child { position: sticky; left: 0; z-index: 1; }
+#page .grid { border-collapse: separate; border-spacing: 0; } #page .grid :is(th, td):not(.gap) { border-width: 0 1px 1px 0; } #page .grid thead tr:first-child > :not(.gap) { border-top-width: 1px; } #page .grid :is(tr:not(.second) > :first-child, .gap + *) { border-left-width: 1px; }
+#page .grid tr:not(.second) > :first-child { position: sticky; left: 0; z-index: 1; }
 #page .grid td.gap { border-width: 0; }
-@supports (animation-timeline: scroll()) { #page .grid tr > :first-child::after { content: ''; position: absolute; inset: 0 auto -1px calc(100% + 1px); width: 9px; background: linear-gradient(90deg, rgb(0 0 0 / .32), transparent); pointer-events: none; opacity: 0; animation: over linear both; animation-timeline: scroll(nearest inline); animation-range: 0 12px; } @keyframes over { to { opacity: 1; } } }
+@supports (animation-timeline: scroll()) { #page .grid tr:not(.second) > :first-child::after { content: ''; position: absolute; inset: 0 auto -1px calc(100% + 1px); width: 9px; background: linear-gradient(90deg, rgb(0 0 0 / .32), transparent); pointer-events: none; opacity: 0; animation: over linear both; animation-timeline: scroll(nearest inline); animation-range: 0 12px; } @keyframes over { to { opacity: 1; } } }
 #page .grid .both { padding: 2px 0; line-height: 1.2; } .grid .both span { display: flex; } .grid .both i { flex: 1; font-style: normal; font-size: 14px; }
 #page .grid .total { font-size: 14px; }
-#page .grid { table-layout: fixed; min-width: 0; } #page .grid :is(th, td) { box-sizing: border-box; padding-inline: 2px; } #page .grid tbody :is(th, td) { height: 28px; padding-block: 0; } #page .grid tr > :first-child { padding-inline: 10px 6px; } #page .grid td.gap { padding: 0; }
+#page .grid { table-layout: fixed; min-width: 0; } #page .grid :is(th, td) { box-sizing: border-box; padding-inline: 2px; } #page .grid tbody :is(th, td) { height: 28px; padding-block: 0; } #page .grid tr:not(.second) > :first-child { padding-inline: 10px 6px; } #page .grid td.gap { padding: 0; }
 .grid tbody th div { display: flex; align-items: baseline; } .grid tbody th span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #page .grid thead th { height: 42px; padding-block: 0; white-space: nowrap; }
 #dlg-packs { width: min(620px, 92vw); } #packs-note { min-height: 2.8em; margin: 0; color: var(--text); }
 .pack-line { display: grid; gap: 5px; max-width: 860px; margin-top: 16px; } .pack-line input { padding: 8px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; } #line-note { min-height: 1.4em; margin: 4px 0 0; } #line-note + .pack-form { margin-top: 4px; }
+/* The themes go on to the right: the name of a theme above, its values below, both within the height of the other headings. */
+#page .grid thead .theme-name, #page .grid thead .second th { height: 21px; } #page .grid .theme-name, .grid .room i { padding: 3px 9px; font-size: 12px; font-weight: 500; font-style: normal; line-height: 1.25; text-align: center; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
+.grid .room { display: grid; width: 177px; margin: 0 0 21px -10px; visibility: hidden; } .grid .room i { grid-area: 1 / 1; }
 #dlg-note { width: min(620px, 92vw); } #note-text { padding: 9px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; resize: vertical; }
 .note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-top: 4px; } .note p { max-width: 80ch; margin: 0; white-space: pre-line; overflow-wrap: anywhere; } #page .note .link { margin: 0; font-size: 14px; }
 #page .link.pen { align-self: center; display: inline-grid; place-items: center; width: 28px; height: 28px; margin-block: -4px; margin-left: -8px; padding: 0; border-radius: 6px; } #page .link.pen:hover { color: var(--text); background: var(--btn); } .link.pen .icon { width: 17px; height: 17px; }
 #page .fights h4 .link.pen, #page .note .link.pen { margin: -4px 0 -4px -8px; }
+.links .details { display: flex; margin-right: 8px; } .links .details button { max-width: none; margin-left: -1px; padding: 5px 12px; border: 1px solid var(--edge); border-radius: 0; background: var(--btn); color: var(--muted); font-size: 14px; font-weight: 600; box-shadow: none; } .links .details button::before { display: none; }
+.links .details button:first-child { margin: 0; border-radius: 7px 0 0 7px; } .links .details button:last-child { border-radius: 0 7px 7px 0; } .links .details button[aria-pressed=true] { background: linear-gradient(light-dark(#7a6550, #6b6e74), light-dark(#6b5744, #5b5e64)); color: #fff; }
+@media (max-width: 1000px) { .links .details button { padding-inline: 7px; font-size: 13px; } }
 /* The tables of the results may be as wide as the window. From the left edge, so nothing moves when they get wider or narrower. */
 main[data-view=results] { max-width: none; }
-#page .grid :is(td.good, td.bad) { padding-inline: 0; }
+#page .grid :is(td.good, td.bad, .second th) { padding-inline: 0; } #page .grid .part { padding-inline: 0; font-size: 14px; } .grid sub { font-size: .75em; line-height: 0; vertical-align: -.28em; margin-left: 1px; }

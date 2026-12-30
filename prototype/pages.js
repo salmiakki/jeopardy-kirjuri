@@ -309,7 +309,32 @@ function totals() {
     return { p, s, place: mine.reduce((x, f) => x + places(f)[f.seats.indexOf(p)], 0) / mine.length, fights: mine.length, themes: mine.reduce((x, f) => x + f.themes, 0) };
   }).sort((a, b) => a.place - b.place || b.s.total - a.s.total);
 }
+// Right and wrong answers theme by theme, to the right of the results of a fight. Fights differ in length: only the themes that were played.
+const themesOf = (f) => (f.status === 'done' ? f.themes : usedThemes(f));
+const answerAt = (f, seat, q) => f.answers.findLast((a) => a.seat === seat && a.q === q && /^(ok|no)$/.test(a.result));
 const SQUARE = 28;  // px: a cell with an answer or a count is square, see pages.css
+const splitWidths = (f) => Array.from({ length: themesOf(f) }, () => [8, ...VALUES.map(() => SQUARE), 38]).flat();
+// What the tables of the fights show next to the score: how many answers of each value, the themes one by one, or both.
+const DETAILS = { values: 'По номиналам', themes: 'По темам', both: 'И то и другое' };
+let details = 'both';
+try { const kept = localStorage.getItem('kirjuri-details'); if (DETAILS[kept]) details = kept; } catch { /* both */ }
+// In the header, on the results only.
+const detailsHtml = () => (view !== 'results' || !past().length ? '' : `<div class="details" role="group" aria-label="Что показывать в боях">${Object.entries(DETAILS).map(([k, text]) => `<button data-act="details" data-v="${k}" aria-pressed="${details === k}">${text}</button>`).join('')}</div>`);
+function splitOf(f) {
+  const gap = '<td class="gap"></td>', each = (one) => Array.from({ length: themesOf(f) }, (_, t) => gap + one(t)).join('');
+  const title = (t) => esc(f.packs[t]?.name ? `${t + 1}. ${f.packs[t].name}` : `Тема ${t + 1}`);
+  return {
+    // The name of a theme, if it is written down, is only on the page.
+    names: each((t) => `<th colspan="6" class="theme-name">${title(t)}</th>`),
+    // As high as the longest name, also when the themes are not shown: the rows stay where they are.
+    room: `<div class="room" aria-hidden="true">${Array.from({ length: themesOf(f) }, (_, t) => `<i>${title(t)}</i>`).join('')}</div>`,
+    values: each((t) => `${VALUES.map((v) => `<th>${v}</th>`).join('')}<th class="total" aria-label="Очки за тему ${t + 1}">Σ<sub>${t + 1}</sub></th>`),
+    row: (k) => each((t) => {
+      const mine = VALUES.map((v, i) => answerAt(f, k, t * 5 + i)), all = stats(f.answers.filter((a) => a.seat === k && Math.floor(a.q / 5) === t));
+      return mine.map((a, i) => (a ? `<td class="${a.result === 'ok' ? 'good' : 'bad'} some" aria-label="${VALUES[i]}: ${a.result === 'ok' ? 'верно' : 'неверно'}">${a.result === 'ok' ? '+' : '−'}</td>` : '<td></td>')).join('') + `<td class="part">${mine.some(Boolean) ? num(all.total) : ''}</td>`;
+    }),
+  };
+}
 function resultsHtml() {
   const fights = past(), all = totals(), cell = (x, cls = '') => `<td class="${cls}">${x}</td>`, gap = '<td class="gap"></td>';
   if (!all.length) return '<div class="head"><h2>Итоги</h2></div><p class="hint">Появятся после первого ответа.</p>';
@@ -330,10 +355,10 @@ function resultsHtml() {
   }).join('')}</tr>`).join('');
   const each = fights.map((f) => {
     const place = places(f), order = [0, 1, 2, 3].filter((k) => f.seats[k]).sort((a, b) => place[a] - place[b]);
-    const packs = packsText(f), i = T.fights.indexOf(f);
+    const packs = packsText(f), i = T.fights.indexOf(f), split = splitOf(f), counted = details !== 'themes', themed = details !== 'values', two = (html) => !themed ? html : html.replaceAll('<th', '<th rowspan="2"').replaceAll('<td', '<td rowspan="2"');
     return `<section><h4>Бой ${f.n}${f.status === 'done' ? '' : ' (идёт)'}${packs ? `. ${esc(packs)}` : ''}<button class="link ${packs ? 'pen' : ''}" ${packs ? 'title="Изменить"' : ''} data-act="packs" data-i="${i}" aria-label="${packs ? 'Изменить' : 'Записать'}, что играли в бою ${f.n}">${packs ? icon('edit') : 'Записать, что играли'}</button></h4>
-      <div class="scroll">${table('one', shared)}<thead><tr><th></th>${sumHead}${both}${values}</tr></thead><tbody>
-      ${order.map((k) => `<tr><th><div><small>P${k + 1}</small>${name(f.seats[k])}</div></th>${cell(placeText(f, k))}${sums(seatStats(f, k))}${answers(seatStats(f, k))}</tr>`).join('')}</tbody></table></div></section>`;
+      <div class="scroll">${table('one', [...(counted ? shared : shared.slice(0, 7)), ...(themed ? splitWidths(f) : [])])}<thead><tr>${two(`<th>${split.room}</th>${sumHead}${both}${counted ? values : ''}`)}${themed ? `${split.names}</tr><tr class="second">${split.values}` : ''}</tr></thead><tbody>
+      ${order.map((k) => `<tr><th><div><small>P${k + 1}</small>${name(f.seats[k])}</div></th>${cell(placeText(f, k))}${sums(seatStats(f, k))}${counted ? answers(seatStats(f, k)) : ''}${themed ? split.row(k) : ''}</tr>`).join('')}</tbody></table></div></section>`;
   }).join('');
   return `<div class="head"><h2 class="set-name">${esc(T.name)}</h2></div>
     <div class="note">${T.note ? `<p>${esc(T.note)}</p>` : ''}<button class="link ${T.note ? 'pen' : ''}" ${T.note ? 'title="Изменить"' : ''} data-act="note" aria-label="${T.note ? 'Изменить запись' : 'Записать'}, что играли за всю игру">${T.note ? icon('edit') : 'Записать, что играли'}</button></div>
@@ -449,6 +474,7 @@ const PAGE_ACTIONS = {
     T.ready = true;
     ACTIONS.open({ i: T.fights.indexOf(f) });
   },
+  details: (d) => { details = d.v; try { localStorage.setItem('kirjuri-details', details); } catch { /* until the page is closed */ } },
   note: () => { const box = $('#dlg-note'); box.returnValue = 'cancel'; $('#note-text').value = T.note || ''; box.showModal(); },
   packs: (d) => {
     const f = T.fights[+d.i], box = $('#dlg-packs');

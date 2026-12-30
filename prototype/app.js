@@ -807,7 +807,7 @@ const speechSwitch = (act, name, full, modes, now, tip, [on, off] = ['voice', 'm
 function renderTop() {
   const link = app.link?.state || ['--muted', 'База'], sheet = app.sheet?.state() || ['--muted', 'Таблица'], ready = app.sheet?.ready;
   const [shade, now, then] = THEME_MODES[themeMode], inFight = view === 'fight' || view === 'setup';  // what the app says and when it goes on matters only in a fight
-  part('#links', `${!inFight ? '' : `<button class="voice auto-next" data-act="auto-next" aria-pressed="${autoNext}" data-tip="${TIPS.next[autoNext ? 1 : 0]}" aria-label="Время вышло: сразу следующий вопрос">${icon('after')}<span>Время вышло → дальше</span></button>
+  part('#links', `${!inFight ? detailsHtml() : `<button class="voice auto-next" data-act="auto-next" aria-pressed="${autoNext}" data-tip="${TIPS.next[autoNext ? 1 : 0]}" aria-label="Время вышло: сразу следующий вопрос">${icon('after')}<span>Время вышло → дальше</span></button>
     ${speechSwitch('voice', 'Имя', 'Имя вслух', Object.entries(VOICE).map(([k, v]) => [k, v[1]]), voice.mode, VOICE[voice.mode][2])}
     ${speechSwitch('score-mode', 'Счёт', 'Напоминать о счёте', Object.entries(SCORE).map(([k, v]) => [k, v.label]), scoreMode, SCORE[scoreMode].tip, ['bell', 'bell-off'])}`}
     <button class="voice shade" data-act="theme" aria-label="Тема: ${now}" data-tip="Тема: ${now}. Нажмите, чтобы стала ${then}.">${icon(shade)}</button>
