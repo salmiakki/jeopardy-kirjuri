@@ -279,8 +279,8 @@ function fightsHtml() {
     ['scheme', 'round', `${icon('round')}По кругу`, 'Все по очереди, в том порядке, в котором пришли: каждый бой садятся следующие по кругу.']].map(([act, v, text, tip]) =>
     `<button class="quiet" data-act="${act}" data-v="${v}" data-tip="${tip}" ${here.length ? '' : 'disabled'}>${text}</button>`).join('');
   // In the order they were played. The whole row opens the fight, not only its button.
-  const played = (f, i) => { const packs = packsText(f); return `<tr class="${packs ? 'with-packs' : ''} ${f === now ? 'now' : ''}" data-act="open" data-i="${i}"><th scope="row">${f.n}</th>${f.seats.map((p, k) =>
-    `<td>${p ? `<div><span title="${esc(p)}">${esc(p)}</span><b class="${won(f, k) && f.status === 'done' ? 'won' : ''}">${num(seatStats(f, k).total)}</b></div>` : ''}</td>`).join('')}<td><button class="quiet" data-act="open" data-i="${i}" aria-label="Открыть бой ${f.n}">Открыть</button></td></tr>${packs ? `<tr class="packs" data-act="open" data-i="${i}"><td></td><td colspan="5">${esc(packs)}</td></tr>` : ''}`; };
+  const played = (f, i) => { const packs = packsText(f); return `<tr class="with-packs ${f === now ? 'now' : ''}" data-act="open" data-i="${i}"><th scope="row">${f.n}</th>${f.seats.map((p, k) =>
+    `<td>${p ? `<div><span title="${esc(p)}">${esc(p)}</span><b class="${won(f, k) && f.status === 'done' ? 'won' : ''}">${num(seatStats(f, k).total)}</b></div>` : ''}</td>`).join('')}<td><button class="quiet" data-act="open" data-i="${i}" aria-label="Открыть бой ${f.n}">Открыть</button></td></tr><tr class="packs" data-act="open" data-i="${i}"><td></td><td colspan="4">${esc(packs)}</td><td><button class="link" data-act="to-results" data-i="${i}" aria-label="Бой ${f.n} в итогах">Итоги</button></td></tr>`; };
   const rows = T.fights.map((f, i) => (isPlayed(f) ? played(f, i) : '')).join('');
   const seatHeads = [0, 1, 2, 3].map((k) => `<th scope="col" ${seatStyle(k)}>P${k + 1}</th>`).join('');
   const old = oldSets().map((s, i) => `<li><span>${esc(s.name)}</span><small>${manyFights(s.fights)}</small><button class="quiet" data-act="open-set" data-i="${i}">Открыть</button></li>`).reverse().join('');
@@ -356,7 +356,7 @@ function resultsHtml() {
   const each = fights.map((f) => {
     const place = places(f), order = [0, 1, 2, 3].filter((k) => f.seats[k]).sort((a, b) => place[a] - place[b]);
     const packs = packsText(f), i = T.fights.indexOf(f), split = splitOf(f), counted = details !== 'themes', themed = details !== 'values', two = (html) => !themed ? html : html.replaceAll('<th', '<th rowspan="2"').replaceAll('<td', '<td rowspan="2"');
-    return `<section><h4>Бой ${f.n}${f.status === 'done' ? '' : ' (идёт)'}${packs ? `. ${esc(packs)}` : ''}<button class="link ${packs ? 'pen' : ''}" ${packs ? 'title="Изменить"' : ''} data-act="packs" data-i="${i}" aria-label="${packs ? 'Изменить' : 'Записать'}, что играли в бою ${f.n}">${packs ? icon('edit') : 'Записать, что играли'}</button></h4>
+    return `<section data-fight="${i}"><h4>Бой ${f.n}${f.status === 'done' ? '' : ' (идёт)'}${packs ? `. ${esc(packs)}` : ''}<button class="link ${packs ? 'pen' : ''}" ${packs ? 'title="Изменить"' : ''} data-act="packs" data-i="${i}" aria-label="${packs ? 'Изменить' : 'Записать'}, что играли в бою ${f.n}">${packs ? icon('edit') : 'Записать, что играли'}</button></h4>
       <div class="scroll">${table('one', [...(counted ? shared : shared.slice(0, 7)), ...(themed ? splitWidths(f) : [])])}<thead><tr>${two(`<th>${split.room}</th>${sumHead}${both}${counted ? values : ''}`)}${themed ? `${split.names}</tr><tr class="second">${split.values}` : ''}</tr></thead><tbody>
       ${order.map((k) => `<tr><th><div><small>P${k + 1}</small>${name(f.seats[k])}</div></th>${cell(placeText(f, k))}${sums(seatStats(f, k))}${counted ? answers(seatStats(f, k)) : ''}${themed ? split.row(k) : ''}</tr>`).join('')}</tbody></table></div></section>`;
   }).join('');
@@ -383,7 +383,7 @@ const PAGES = { fights: fightsHtml, results: resultsHtml };
 let asked = false;  // the field has the focus as soon as the page asks who has come
 // The names of the next line-up in motion. Only pictures of the names move, over the page: the lists already show
 // the new ones and can be used at once. `motion` is set by a button and starts after the page has been redrawn.
-let motion = null, moving = [];
+let motion = null, moving = [], arrive = null;  // arrive: where to scroll on the page that opens
 function stopMotion() { moving.forEach((x) => x.remove()); moving = []; document.querySelectorAll('[data-next]').forEach((s) => s.getAnimations().forEach((a) => a.id === 'hide' && a.cancel())); }
 function picture(k, names, frames, options) {
   const s = document.querySelector(`[data-next="${k}"]`), r = s.getBoundingClientRect(), g = getComputedStyle(s), box = document.createElement('div'), tape = document.createElement('div');
@@ -422,6 +422,8 @@ function renderPage(el) {
   if (el.querySelector('[data-next]')) nextSeats().forEach((p, k) => { el.querySelector(`[data-next="${k}"]`).value = p; });
   if (motion && el.querySelector('[data-next]') && !still.matches) { stopMotion(); motion(); }
   motion = null;
+  arrive?.();
+  arrive = null;
 }
 // The tab of a fight that nobody has started does the same as «Начать бой N», with the line-up on the page.
 // Not if its names were typed in by hand before anybody was marked, or if the emulator is already at it.
@@ -479,6 +481,7 @@ const PAGE_ACTIONS = {
     (b(d.by) || b(-d.by))?.focus({ preventScroll: true });
   },
   unmark: () => { T.players = []; T.since = {}; T.next = null; cursor = null; },
+  'to-results': (d) => { view = 'results'; arrive = () => document.querySelector(`.fights [data-fight="${d.i}"]`)?.scrollIntoView({ block: 'start' }); },
   scheme: (d) => { T.way = d.v; suggestAgain(); },
   'start-next': () => {
     if (going() || !nextSeats().some(Boolean)) return;

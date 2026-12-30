@@ -103,3 +103,6 @@
 /* The tables of the results may be as wide as the window. From the left edge, so nothing moves when they get wider or narrower. */
 main[data-view=results] { max-width: none; }
 #page .grid :is(td.good, td.bad, .second th) { padding-inline: 0; } #page .grid .part { padding-inline: 0; font-size: 14px; } .grid sub { font-size: .75em; line-height: 0; vertical-align: -.28em; margin-left: 1px; }
+/* From a fight that was played to its table in the results. */
+#page .played .packs td:last-child { width: 72px; padding-inline: 0; text-align: center; vertical-align: top; } #page .played .packs .link { margin: 0; padding: 0 4px; font-size: 13px; font-weight: 400; }
+.fights [data-fight] { scroll-margin-top: 84px; }
