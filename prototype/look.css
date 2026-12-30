@@ -218,11 +218,19 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 .answers button.todo:hover { background: repeating-linear-gradient(-45deg, rgb(200 255 0 / .2) 0 8px, transparent 8px 16px), var(--btn); }
 .answers button.todo span { color: var(--acid); }
 .needs { margin: 10px 0 0; padding: 9px 14px; border-left: 3px solid var(--acid); background: rgb(200 255 0 / .06); font-size: 15px; } .needs b { color: var(--acid); font-weight: 600; }
+/* Statistics: the score and its two parts first, then the values */
+.stats :is(th, td):is(:nth-child(5), :nth-child(7), :nth-child(12)) { border-left: 1px solid #46484d; }
 .tools button .icon { margin-right: 7px; }
 /* Numbers line up on the right; the values stay in the middle of their square cells */
 .protocol .part, .protocol .vals .part, .protocol .total, .protocol .vals .total { text-align: right; padding-right: 7px; }
+.stats :is(th, td):not(:first-child) { text-align: right; padding-inline: 10px; } .stats table { width: auto; }
 .protocol .total, .protocol .vals .total { padding-right: 16px; }
 /* No lines around the empty corners above the names and above the total */
 .protocol { border-top: 0; } .protocol .vals > :is(:first-child, :last-child) { border-top: 0; }
 @media (max-width: 1000px) { .protocol .total, .protocol .vals .total { padding-right: 12px; } }
+.log .whole { margin: 0; } .log .whole > summary { color: var(--muted); }
+.stats td { font-variant-numeric: tabular-nums; } .stats :is(th, td):nth-child(n+7) { min-width: 40px; box-sizing: border-box; }
+@media (max-width: 1000px) { .stats :is(th, td):not(:first-child) { padding-inline: 3px; font-size: 13px; } .stats :is(th, td):nth-child(n+7) { min-width: 30px; } .stats .name { font-size: 13px; padding: 4px 6px 4px 8px; } }
+.stats h3 { margin: 0; font-size: inherit; font-weight: 500; color: var(--muted); }
+@media (max-width: 1000px) { .stats th[title] span { display: none; } .stats th[title]::after { content: '✓'; } .stats th[title] + th[title]::after { content: '✕'; } .stats :is(th, td):is(:nth-child(5), :nth-child(6)) { min-width: 28px; } }
 .protocol sub { font-size: .72em; line-height: 0; vertical-align: -.28em; margin-left: 1px; }

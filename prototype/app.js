@@ -720,15 +720,16 @@ function valueStats(f, seat) {
 const plusMinus = (plus, minus) => `<span class="plus">${plus ? `+${plus}` : 0}</span> <span class="minus">${minus ? `−${minus}` : 0}</span>`;
 
 function statsHtml(f) {
-  const pair = (x) => `<td>${x.ok ? `<span class="plus">+${x.ok}</span>` : ''} ${x.no ? `<span class="minus">−${x.no}</span>` : ''}</td>`;
+  const cell = (n, sign) => `<td class="${sign}">${n || ''}</td>`;
   const rows = f.seats.map((name, seat) => {
     if (!name) return '';
-    const { by, plus, minus } = valueStats(f, seat);
-    const all = by.reduce((s, x) => ({ ok: s.ok + x.ok, no: s.no + x.no }), { ok: 0, no: 0 });
-    return `<tr ${seatStyle(seat)}><th class="name">${esc(name)}</th>${by.map(pair).join('')}${pair(all)}<td>${plusMinus(plus, minus)}</td><td class="total">${num(plus - minus)}</td></tr>`;
+    const { by, plus, minus } = valueStats(f, seat), sum = (k) => by.reduce((s, x) => s + x[k], 0);
+    return `<tr ${seatStyle(seat)}><th class="name">${esc(name)}</th><td class="total">${num(plus - minus)}</td><td class="plus">${plus ? `+${plus}` : 0}</td><td class="minus">${minus ? `−${minus}` : 0}</td>
+      <td class="plus">${sum('ok')}</td><td class="minus">${sum('no')}</td>${by.map((x) => cell(x.ok, 'plus')).join('')}${by.map((x) => cell(x.no, 'minus')).join('')}</tr>`;
   }).join('');
-  return `<details class="stats" ${statsHtml.open ? 'open' : ''}><summary>Статистика по номиналам</summary>
-    <table><tr><th></th>${VALUES.map((v) => `<th>${v}</th>`).join('')}<th>Ответов</th><th>Очков</th><th>Всего</th></tr>${rows}</table></details>`;
+  // The columns go as in the sheet: points, answers, right ones by value, wrong ones by value.
+  return `<section class="stats"><h3>Статистика по номиналам</h3>
+    <table><tr><th></th><th>Всего</th><th>Σ+</th><th>Σ−</th><th title="Верных ответов"><span>Верно</span></th><th title="Неверных ответов"><span>Неверно</span></th>${VALUES.map((v) => `<th>${v}</th>`).join('')}${VALUES.map((v) => `<th>−${v}</th>`).join('')}</tr>${rows}</table></section>`;
 }
 
 function seatsHtml(f) {
@@ -763,8 +764,9 @@ function logHtml(f) {
     const { a } = x, name = esc(f.seats[a.seat]);
     const delta = a.result === 'ok' ? a.value : a.result === 'no' ? -a.value : 0;
     sum[a.seat] += delta;
-    const shown = a.moot ? `<s>${a.was === 'ok' ? '+' : '−'}${a.value}</s>` : a.maybe ? `−${a.value}?` : isOpen(a) ? '?' : delta > 0 ? `+${delta}` : num(delta);
-    g.chips.push(`<span class="chip" ${seatStyle(a.seat)}>${name} <b class="pm ${isOpen(a) ? 'open' : a.result}">${shown}</b></span>`);
+    const shown = a.moot ? `${a.was === 'ok' ? '+' : '−'}${a.value}` : a.maybe ? `−${a.value}?` : isOpen(a) ? '?' : delta > 0 ? `+${delta}` : num(delta);
+    const chip = `${name} <b class="pm ${isOpen(a) ? 'open' : a.result}">${shown}</b>`;
+    g.chips.push(`<span class="chip" ${seatStyle(a.seat)}>${a.moot ? `<s>${chip}</s>` : chip}</span>`);
     const facts = [a.moot ? 'не считается: раньше ответили верно' : '', a.ms ? `нажатие через ${secs(a.ms).replace(' с', ' с')}` : a.manual ? 'вписано вручную' : '',
       a.late?.length ? `следом: ${lateList(f, a).join(', ')}` : '', `счёт после ответа ${num(sum[a.seat])}`].filter(Boolean).join('; ');
     g.more.push(`<div class="ev" ${seatStyle(a.seat)}><b>${name}</b>${a.moot ? '<i></i>' : signButtons(a, name)}<small>${facts}</small></div>`);
@@ -781,8 +783,8 @@ function logHtml(f) {
       <span class="chips">${g.chips.join('')}</span><span class="fix">${canEdit ? 'исправить' : 'подробнее'}</span></summary><div class="more">${g.more.join('')}${strays}${move || shift ? `<div class="repair">${move}${shift}</div>` : ''}</div></details></section>`;
   }).join('');
   const strays = [...f.strays].reverse().map((a) => `<li ${seatStyle(a.seat)}><span class="chip">${esc(f.seats[a.seat])}</span><small>${label(a.q)}</small>${signButtons(a, esc(f.seats[a.seat]))}</li>`).join('');
-  return `<h2>Журнал</h2><div class="journal">${html || '<p class="hint">Пока пусто.</p>'}</div>
-    ${strays ? `<details class="strays" ${logHtml.open ? 'open' : ''}><summary>Левые нажатия: ${f.strays.length}. Если какое-то было ответом, отметьте его</summary><ol>${strays}</ol></details>` : ''}`;
+  return `<details class="whole" ${logHtml.whole ? 'open' : ''}><summary>Журнал</summary><div class="journal">${html || '<p class="hint">Пока пусто.</p>'}</div>
+    ${strays ? `<details class="strays" ${logHtml.open ? 'open' : ''}><summary>Левые нажатия: ${f.strays.length}. Если какое-то было ответом, отметьте его</summary><ol>${strays}</ol></details>` : ''}</details>`;
 }
 
 function simHtml() {
@@ -963,7 +965,8 @@ document.addEventListener('click', (e) => {
 document.addEventListener('toggle', (e) => {
   const q = e.target.dataset.log;
   if (q !== undefined) return void (e.target.open ? logOpen.add(+q) : logOpen.delete(+q));
-  (e.target.closest('#log') ? logHtml : e.target.closest('#stats') ? statsHtml : simHtml).open = e.target.open; }, true);
+  if (e.target.matches('.whole')) return void (logHtml.whole = e.target.open);
+  (e.target.closest('#log') ? logHtml : simHtml).open = e.target.open; }, true);
 
 document.addEventListener('change', (e) => {
   const d = e.target.dataset;
