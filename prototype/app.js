@@ -435,6 +435,11 @@ app.base = new (SIM ? Base : LiveBase)((e) => {
     f.log.push(e);
     replay(f);
     if (e.type === 'timeout') Object.assign(zero, { f, q, next: f.q, until: ticks() + ZERO_MS, then: ticks() + ZERO_MS + FIRST_MS });
+    if (e.type === 'buzz' && voice.mode === 'on') sayWho(f, e.seat);
+    if (e.type === 'late' && voice.mode === 'many' && e.to && e.to !== voice.said && e.behind < CLOSE_MS) {
+      voice.said = e.to;  // once, however many pressed
+      sayWho(f, app.lastSeat);
+    }
   }
   render();
 });
@@ -457,7 +462,50 @@ function check() {
 let autoNext = true;
 try { autoNext = localStorage.getItem('kirjuri-auto-next') !== 'no'; } catch { /* yes */ }
 
+// ---- Voice: says who answers, only the first name if nobody else in the fight has it. ----
+// Always, never, or only if somebody else pressed almost at once and it is not clear who was first.
+const VOICE = {  // in the order of the clicks
+  many: ['voice', 'при споре', 'Называет первого, только если почти сразу нажал кто-то ещё. Нажмите, чтобы называл всегда.'],
+  on: ['voice', 'всегда', 'Называет каждого, кто отвечает. Нажмите, чтобы выключить.'],
+  off: ['mute', 'нет', 'Выключено. Нажмите, чтобы называл, кто отвечает, если нажали несколько.'],
+};
+const CLOSE_MS = 1000;  // a later press is not a dispute
+const voice = { mode: 'off', said: null };
+try { const kept = localStorage.getItem('kirjuri-voice'); if (VOICE[kept]) voice.mode = kept; } catch { /* silent */ }
+const synth = globalThis.speechSynthesis;
+synth?.getVoices();  // Chrome loads the list only after the first request
+function voiceFor(name) {
+  const lang = /[а-яё]/i.test(name) ? 'ru' : (navigator.language || 'en').slice(0, 2);
+  const all = synth.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang));
+  return [lang, all.find((v) => v.localService)];  // those from the internet are late and may hang
+}
+function announce(name) { return voice.mode !== 'off' && synth ? speak(name) : undefined; }
+function sayWho(f, seat) {
+  const name = shortName(f, seat, true);
+  announce(name);
+}
+function speak(text, sample = text, queue = false) {  // the sample tells the language
+  const [lang, found] = voiceFor(sample), words = new SpeechSynthesisUtterance(text);
+  if (!found && synth.getVoices().length) return;  // better silent than with a voice for another language
+  words.lang = found?.lang || lang;
+  if (found) words.voice = found;
+  if (!queue && (synth.speaking || synth.pending)) synth.cancel();  // only the last one matters
+  synth.speak(words);
+  return words;
+}
 const ACTIONS = {
+  voice: () => {
+    if (!synth) return toast('Этот браузер не умеет говорить');
+    voice.mode = { many: 'on', on: 'off', off: 'many' }[voice.mode];
+    try { localStorage.setItem('kirjuri-voice', voice.mode); } catch { /* until the page is closed */ }
+    if (voice.mode === 'off') return synth.cancel();
+    // Not a name: that would sound as if somebody had pressed.
+    const sample = `Имя: ${VOICE[voice.mode][1]}`;
+    speak(sample);
+    if (voice.mode === 'many') return SIM ? undefined : toast('🔧 Этот режим пока молчит: база не сообщает, кто нажал следом. Нужна новая прошивка.');
+    const name = shortName(F(), F().seats.findIndex(Boolean), true);
+    if (synth.getVoices().length && !voiceFor(name)[1]) toast('На этом компьютере нет голоса для этого языка, поэтому имена не звучат. Его можно добавить в настройках системы');
+  },
   'auto-next': () => {
     const f = F();
     autoNext = !autoNext;
@@ -576,9 +624,12 @@ function stats(answers) {
 }
 const seatStats = (f, seat) => stats(f.answers.filter((a) => a.seat === seat));
 // ---- Rendering ----
+// A switch of what the app says. All its words lie in one place, so nothing moves when it is changed.
+const speechSwitch = (act, name, full, modes, now, tip, [on, off] = ['voice', 'mute']) => `<button class="voice" data-act="${act}" aria-pressed="${now !== 'off'}" data-tip="${tip}" aria-label="${full}: ${modes.find(([k]) => k === now)[1]}">${icon(now === 'off' ? off : on)}<span><i>${full}</i><u>${name}</u><s>: </s><span class="modes">${modes.map(([k, text]) => `<b class="${k === now ? 'now' : ''}">${text}</b>`).join('')}</span></span></button>`;
 function renderTop() {
   const link = app.link?.state || ['--muted', 'База'], sheet = app.sheet?.state() || ['--muted', 'Таблица'], ready = app.sheet?.ready;
   part('#links', `<button class="voice auto-next" data-act="auto-next" aria-pressed="${autoNext}" data-tip="${TIPS.next[autoNext ? 1 : 0]}" aria-label="Время вышло: сразу следующий вопрос">${icon('after')}<span>Время вышло → дальше</span></button>
+    ${speechSwitch('voice', 'Имя', 'Имя вслух', Object.entries(VOICE).map(([k, v]) => [k, v[1]]), voice.mode, VOICE[voice.mode][2])}
     ${SIM ? '<button data-act="open-link" class="fixed connected" title="База подключена" disabled>База ✓</button>' : `<button data-act="open-link" class="${app.link?.connected ? 'connected' : 'off'}" style="--c:var(${link[0]})" title="${esc(link[1])}" aria-label="${esc(link[1])}">${app.link?.connected ? 'База ✓' : 'Нет базы'}</button>`}
     <button data-act="open-link" style="--c:var(${sheet[0]})" ${ready ? '' : `data-tip="${TIPS.sheet}"`}>${ready ? esc(sheet[1]) : '<s>Таблица</s>'}</button>`);
   const on = app.link?.connected;
@@ -606,6 +657,8 @@ const ICONS = {
   undo: '<path d="M9 5L4 10l5 5"/><path d="M4 10h10a5.5 5.5 0 0 1 0 11h-3"/>',
   cut: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
   finish: '<path d="M5 21V4h13l-3 4.5 3 4.5H5"/>',
+  voice: '<path d="M4 9.5v5h3.5L12 19V5L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6"/><path d="M18.300 6.300a8 8 0 0 1 0 11.400"/>',
+  mute: '<path d="M4 9.5v5h3.5L12 19V5L7.500 9.500z"/><path d="M16 9.500l5 5M21 9.500l-5 5"/>',
   after: '<circle cx="9" cy="13.5" r="6.5"/><path d="M9 10v3.5l2.2 1.500M7 3.500h4M18.500 9l3.500 4.500-3.500 4.500"/>',
   edit: '<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/>',
 };
