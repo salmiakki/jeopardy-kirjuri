@@ -324,7 +324,7 @@ function splitOf(f) {
   const gap = '<td class="gap"></td>', each = (one) => Array.from({ length: themesOf(f) }, (_, t) => gap + one(t)).join('');
   const title = (t) => esc(f.packs[t]?.name ? `${t + 1}. ${f.packs[t].name}` : `Тема ${t + 1}`);
   return {
-    // The name of a theme, if it is written down, is only on the page.
+    // The name of a theme, if it is written down, is only on the page and never in the file.
     names: each((t) => `<th colspan="6" class="theme-name">${title(t)}</th>`),
     // As high as the longest name, also when the themes are not shown: the rows stay where they are.
     room: `<div class="room" aria-hidden="true">${Array.from({ length: themesOf(f) }, (_, t) => `<i>${title(t)}</i>`).join('')}</div>`,
@@ -360,10 +360,22 @@ function resultsHtml() {
       <div class="scroll">${table('one', [...(counted ? shared : shared.slice(0, 7)), ...(themed ? splitWidths(f) : [])])}<thead><tr>${two(`<th>${split.room}</th>${sumHead}${both}${counted ? values : ''}`)}${themed ? `${split.names}</tr><tr class="second">${split.values}` : ''}</tr></thead><tbody>
       ${order.map((k) => `<tr><th><div><small>P${k + 1}</small>${name(f.seats[k])}</div></th>${cell(placeText(f, k))}${sums(seatStats(f, k))}${counted ? answers(seatStats(f, k)) : ''}${themed ? split.row(k) : ''}</tr>`).join('')}</tbody></table></div></section>`;
   }).join('');
-  return `<div class="head"><h2 class="set-name">${esc(T.name)}</h2></div>
+  return `<div class="head"><h2 class="set-name">${esc(T.name)}</h2><button class="quiet" data-act="csv">Скачать CSV</button></div>
     <div class="note">${T.note ? `<p>${esc(T.note)}</p>` : ''}<button class="link ${T.note ? 'pen' : ''}" ${T.note ? 'title="Изменить"' : ''} data-act="note" aria-label="${T.note ? 'Изменить запись' : 'Записать'}, что играли за всю игру">${T.note ? icon('edit') : 'Записать, что играли'}</button></div>
     <div class="scroll">${table('', [...shared, 8, 34, 40, 66, 8, ...fights.map(() => each1)])}<thead><tr><th></th>${sumHead}${both}${values}${gap}<th>Бои</th><th>Темы</th><th>Точность</th>${gap}${fights.map((f) => `<th>Бой ${f.n}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
     <h3 class="by">По боям</h3><div class="fights">${each}</div>`;
+}
+// Semicolons and decimal commas: Excel and Google Sheets with Russian or Finnish settings open it as a table.
+function csvText() {
+  const fights = past(), q = (x) => (/[";\n]/.test(x) ? `"${String(x).replaceAll('"', '""')}"` : x);
+  const counts = (s) => [s.total, s.plus, s.minus, s.ok, s.no, ...s.right, ...s.wrong], head = ['Место', 'Очки', 'Очки+', 'Очки-', 'Ответы+', 'Ответы-', ...VALUES, ...VALUES.map((v) => -v)];
+  // Every question is a column to the right: the points won or lost. The names of the themes stay out of the file.
+  const questions = (f) => [...Array(themesOf(f) * 5).keys()], points = (f, k) => questions(f).map((q) => { const a = answerAt(f, k, q); return a ? (a.result === 'ok' ? 1 : -1) * VALUES[q % 5] : ''; });
+  const rows = [['Игрок', ...head, 'Бои', 'Темы', ...fights.map((f) => `Бой ${f.n}`)],
+    ...totals().map(({ p, s, place, fights: n, themes }) => [p, comma(place, 2), ...counts(s), n, themes, ...fights.map((f) => { const k = f.seats.indexOf(p); return k < 0 ? '' : seatStats(f, k).total; })]),
+    ...fights.flatMap((f) => [[], [`Бой ${f.n}${packsText(f) ? `. ${packsText(f)}` : ''}`], ['Игрок', ...head, ...questions(f).map((q) => `Тема ${Math.floor(q / 5) + 1}: ${VALUES[q % 5]}`)], ...f.seats.flatMap((p, k) => (p ? [[p, placeText(f, k), ...counts(seatStats(f, k)), ...points(f, k)]] : []))]),
+    ...(T.note ? [[], ['Что играли', T.note]] : [])];
+  return `\ufeff${rows.map((r) => r.map(q).join(';')).join('\r\n')}`;
 }
 
 const PAGES = { fights: fightsHtml, results: resultsHtml };
@@ -484,6 +496,11 @@ const PAGE_ACTIONS = {
     checkLine();
     box.showModal();
     $('#packs-line').select();
+  },
+  csv: () => {
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csvText()], { type: 'text/csv' })), download: `${T.name}.csv` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
   people: () => {
     listPeople();
