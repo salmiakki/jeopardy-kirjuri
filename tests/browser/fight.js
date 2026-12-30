@@ -83,7 +83,7 @@ try{
  key('ArrowDown');ok(document.activeElement===C(3,0),'into the table');key('ArrowDown');key('ArrowLeft');ok(document.activeElement===C(2,1),'arrows');key('Equal');ok(sc()==='30,-20,30,0','second right refused '+sc());key('Minus');ok(sc()==='30,-50,30,0'&&document.activeElement===C(2,1),'key in cell '+sc());C(2,1).click();ok(sc()==='30,-20,30,0','no plus by click when taken');
  key('ArrowUp');key('ArrowUp');key('ArrowDown');key('Escape');ok(!document.activeElement.matches('.c'),'esc');
  document.querySelector('.vals [data-q="4"]').click();ok(V()===50,'header sets value');document.querySelector('.vals [data-q="12"]').click();ok(F().q===12,'header jumps');
- ok([...document.querySelectorAll('.protocol')].length===2&&document.querySelectorAll('.protocol')[1].querySelector('.name').parentNode.querySelector('td.total').textContent==='30','totals');
+ ok([...document.querySelectorAll('.protocol')].length===2&&!document.querySelector('.protocol .total')&&[...document.querySelectorAll('.protocol')].flatMap(p=>[...p.querySelector('.name').parentNode.querySelectorAll('td.part')]).reduce((s,x)=>s+(+x.textContent.replace('−','-')||0),0)===30,'totals');
  // minus first, the game goes on, the discussion ends in favour of the player: one click
  ACTIONS['sim-new']();room.clear();key('KeyS');advance(300);key('Digit1');key('Minus');key('KeyR');key('KeyS');advance(15000);ok(V()===20,'timeout after wrong');key('Digit2');key('Equal');key('KeyR');key('Digit3');
  ok(V()===30&&C(1,2).textContent===''&&C(2,2).textContent==='?','on the floor');C(0,0).click();C(0,0).click();ok(sc()==='10,20,0,0'&&V()===30&&target().seat===2,'after discussion '+sc()+V());
@@ -216,7 +216,7 @@ try{
  ok(row==='+1,−0,0,+1','cell '+row);const other=[press(0,2),press(0,2)].join();ok(other==='−1,1','the plus is taken '+other);const past=[press(7,3),press(7,3),press(7,3)].join();ok(past==='+1,−1,1','not the current question '+past);
  setResult(4,0,'maybe');render();ok(press(4,0)[0]==='+','decided');ACTIONS['sim-new']();room.clear();render()}
  // a changed score rolls over, on the card and in the table; the text is the new number at once
- {setResult(0,1,'ok');render();const r=[...document.querySelectorAll('.s [data-was]')];ok(r.length>1&&r.every(b=>b.dataset.was==='0'&&b.textContent==='10'&&b.getAnimations({subtree:true}).length),'rolls '+r.length);render();ok(document.querySelector('.seat [data-was]'),'another redraw does not stop it');ACTIONS['sim-new']();room.clear();render();ok(!document.querySelector('#board [data-was]'),'a new fight does not roll')}
+ {setResult(0,1,'ok');render();const r=[...document.querySelectorAll('.s [data-was]')];ok(r.length===1&&r.every(b=>b.dataset.was==='0'&&b.textContent==='10'&&b.getAnimations({subtree:true}).length),'rolls '+r.length);render();ok(document.querySelector('.seat [data-was]'),'another redraw does not stop it');ACTIONS['sim-new']();room.clear();render();ok(!document.querySelector('#board [data-was]'),'a new fight does not roll')}
  // the log slides when a line is added, and stays at the end
  {room.options.log=2;const el=document.querySelector('#simlog');for(let i=0;i<20;i++)room.say('host','Строка '+i);render();for(let i=0;i<3;i++){room.say('host','Ещё '+i);render();ok(drawLog.moves.length&&Math.round(new DOMMatrix(getComputedStyle(el.lastChild).transform).f)>10,'slides '+i)}for(const a of drawLog.moves)a.finish();ok(el.scrollTop+el.clientHeight>=el.scrollHeight-6,'at the end');room.clear();render()}
  // nothing in the emulator's row moves: not started, playing, paused
@@ -231,7 +231,7 @@ try{
  {const high=()=>[...document.querySelectorAll('.protocol')].map(x=>x.getBoundingClientRect().height).join(),all=new Set();for(const q of [0,4,14,15,22,29]){setQuestion(q);render();all.add(high())}ok(all.size===1,'heights of the tables '+[...all].join(' | '));ACTIONS['sim-new']();room.clear();render()}
  // themes side by side: as many as fit, shared out evenly
  {const was=F().themes,rows=(n,w)=>{F().themes=n;document.querySelector('#board').style.width=w+'px';render();return [...document.querySelectorAll('.protocol')].map(x=>x.querySelectorAll('.theme').length).join('+')};
- for(const [n,w,want] of [[6,1312,'3+3'],[7,1312,'4+3'],[8,1312,'4+4'],[9,1312,'5+4'],[4,1312,'4'],[7,732,'3+3+1'],[6,732,'3+3'],[6,560,'2+2+2'],[3,360,'1+1+1']])ok(rows(n,w)===want,`${n} themes in ${w}: ${rows(n,w)}`);
+ for(const [n,w,want] of [[6,1312,'3+3'],[7,1312,'4+3'],[8,1312,'4+4'],[9,1312,'5+4'],[4,1312,'4'],[7,732,'3+3+1'],[6,732,'3+3'],[6,560,'3+3'],[6,498,'2+2+2'],[3,360,'1+1+1']])ok(rows(n,w)===want,`${n} themes in ${w}: ${rows(n,w)}`);
  for(const w of [1312,732,560]){rows(6,w);const c=document.querySelector('.c').getBoundingClientRect();ok(Math.abs(c.width-c.height)<1.5&&c.width>=19,`square cells in ${w}: ${c.width}x${c.height}`)}
  rows(7,1312);focusCell(18,3);key('ArrowDown');ok(document.activeElement.dataset.q==='34'&&document.activeElement.dataset.seat==='0','down into the shorter row '+document.activeElement.dataset.q);key('ArrowDown',{});document.activeElement.blur();rows(was,0);document.querySelector('#board').style.width='';render()}
 ACTIONS['sim-new']();room.clear();render();
@@ -289,7 +289,7 @@ ACTIONS['sim-new']();room.clear();render();
  // full games, marked by the emulation: must match the room exactly
  let st=0,lt=0,to=0;
  for(let g=+m[1];g<=+m[2];g++){seed(g);room.options={speed:1,strays:['none','few','many'][g%3],marks:'auto'};ACTIONS['sim-new']();let k=0;while(!room.finished&&k++<4000)advance(1000);
-  ok(room.finished,'finish '+g);const c=check();ok(!c.rows.length&&F().q===size(F()),'game '+g+' rows '+JSON.stringify(c.rows.slice(0,2).map(x=>[x.t,x.mine,x.a.q]))+' q'+F().q);ok(c.score.join()===sc()&&!problem(F()),'score '+g);render();ok([...document.querySelectorAll('.protocol')].at(-1)&&[...[...document.querySelectorAll('.protocol')].at(-1).querySelectorAll('td.total')].map(x=>x.textContent.replace('−','-')).join()===sc(),'sheet total '+g);ok([0,1,2,3].every(i=>{const x=valueStats(F(),i),mk=F().answers.filter(a=>a.seat===i&&['ok','no'].includes(a.result)).length;return x.plus-x.minus===seatStats(F(),i).total&&x.by.reduce((n,y)=>n+y.ok+y.no,0)===mk}),'value stats '+g);
+  ok(room.finished,'finish '+g);const c=check();ok(!c.rows.length&&F().q===size(F()),'game '+g+' rows '+JSON.stringify(c.rows.slice(0,2).map(x=>[x.t,x.mine,x.a.q]))+' q'+F().q);ok(c.score.join()===sc()&&!problem(F()),'score '+g);render();ok([...document.querySelectorAll('.protocol')].at(-1)&&F().seats.map((_,i)=>[...document.querySelectorAll('.protocol')].reduce((s,p)=>s+[...[...p.querySelectorAll('tr:has(.name)')][i].querySelectorAll('td.part')].reduce((s,x)=>s+(+x.textContent.replace('−','-')||0),0),0)).join()===sc(),'sheet total '+g);ok([0,1,2,3].every(i=>{const x=valueStats(F(),i),mk=F().answers.filter(a=>a.seat===i&&['ok','no'].includes(a.result)).length;return x.plus-x.minus===seatStats(F(),i).total&&x.by.reduce((n,y)=>n+y.ok+y.no,0)===mk}),'value stats '+g);
   st+=F().strays.length;lt+=F().answers.reduce((s,a)=>s+a.late.length,0);to+=clock}
  info.push('strays '+st,'late '+lt);}
  if(n){

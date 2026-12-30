@@ -40,7 +40,7 @@ body:has(.c:focus, button:focus-visible) .answers .chosen kbd { background: ligh
 .seat.on { background: none; box-shadow: none; border-color: var(--pc); } .seat .n { color: var(--pc); font-weight: 600; font-size: 17px; } .seat .s { font-size: 32px; font-weight: 600; }
 .plus, .minus { color: var(--muted); }
 .protocol { border-radius: 0; border-block: 1px solid var(--line); } .protocol .name { border-left: 0; padding-left: 4px; color: var(--pc); font-weight: 500; }
-.protocol .theme, .protocol .first, .protocol .total { border-left: 1px solid light-dark(oklch(from #c5baaa calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #46484d); } .protocol .part { background: none; } .protocol .total { font-weight: 600; }
+.protocol .theme, .protocol .first { border-left: 1px solid light-dark(oklch(from #c5baaa calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #46484d); } .protocol .part { background: none; }
 .protocol .vals .cur button { background: light-dark(#766c5d, #55585e); color: #fff; } .protocol td.cur { background: light-dark(oklch(from #e0d5c3 calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #292b2e); }
 .c.ok, .c.ok:hover:not(:disabled) { background: light-dark(oklch(from #beb3a3 calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #4b4e54); color: light-dark(#1e180e, #f0eee8); } .c.no, .c.no:hover:not(:disabled) { background: none; color: light-dark(#4c453a, #b5b3ac); font-weight: 500; }
 .c.open, .c.maybe { background: none; color: var(--text); box-shadow: inset 0 0 0 2px light-dark(#6e6455, #8e8d87); }
@@ -225,7 +225,7 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
   .where span { width: auto; min-width: 82px; } .where b { font-size: 32px; }
   .answers { margin: 10px 0 12px; } .answers button { height: 66px; gap: 4px; } .answers button b { font-size: 20px; } .answers .maybe b { font-size: 17px; } .answers.side button { height: 58px; }
   .needs { margin: 0; padding: 5px 12px; font-size: 14px; } .seats { margin: 8px 0 10px; } .seat { padding: 2px 4px 4px; min-height: 0; } .seat .s { font-size: 26px; }
-  .protocol { margin-bottom: 10px; } .protocol .theme { padding: 3px 0 0; } .protocol .vals button { padding: 0 0 2px; } .c { font-size: 21px; } .protocol .total { font-size: 17px; }
+  .protocol { margin-bottom: 10px; } .protocol .theme { padding: 3px 0 0; } .protocol .vals button { padding: 0 0 2px; } .c { font-size: 21px; }
 }
 @media (max-width: 1000px) {
   .top { padding-inline: 14px; gap: 10px; flex-wrap: nowrap; } .links { gap: 2px; min-width: 0; } main { padding-inline: 12px; } #fhead { gap: 8px; flex-wrap: nowrap; } #fhead h1 { white-space: nowrap; } #fhead .quiet { white-space: nowrap; }
@@ -238,7 +238,7 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
   /* the name on the left, on two lines if it is long; beside it the score, and under the score what was won and lost */
   .seats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .seat { gap: 6px; padding-inline: 0; } .seat .p { font-size: 12px; padding: 3px 5px; }
   .seat .n { font-size: 14px; min-width: 0; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; } .seat .sc { flex-direction: column; align-items: flex-end; gap: 1px; line-height: 1; } .seat .sc small { font-size: 12px; } .seat .s { font-size: 21px; } .seat .lag { font-size: 12px; }
-  .protocol .name { font-size: 13px; line-height: 1.05; padding: 0 3px 0 0; } .protocol .seat-no { font-size: 11px; padding: 3px 4px; margin-right: 5px; } .protocol .name { display: table-cell; } .protocol .total { font-size: 16px; } .protocol .vals .total { font-size: 12px; letter-spacing: -.02em; }
+  .protocol .name { font-size: 13px; line-height: 1.05; padding: 0 3px 0 0; } .protocol .seat-no { font-size: 11px; padding: 3px 4px; margin-right: 5px; } .protocol .name { display: table-cell; }
   .protocol .part, .protocol .vals button, .protocol .vals .part { font-size: 13px; }
 }
 @media (max-width: 720px) { .seat { gap: 4px; } .seat .n { font-size: 13px; letter-spacing: -.01em; } .seat .s { font-size: 19px; } .seat .p { padding-inline: 4px; } .answers button b { font-size: 15px; gap: 4px; } .answers .maybe b { font-size: 15px; } .answers button span { gap: 2px; } .answers kbd { padding: 0 3px; } }
@@ -250,7 +250,7 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 .stats :is(th, td):is(:nth-child(5), :nth-child(7), :nth-child(12)) { border-left: 1px solid light-dark(oklch(from #c5baaa calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #46484d); }
 .tools button .icon { margin-right: 7px; }
 /* Numbers line up on the right; the values stay in the middle of their square cells */
-.protocol .part, .protocol .vals .part, .protocol .total, .protocol .vals .total { text-align: right; padding-right: 7px; }
+.protocol .part, .protocol .vals .part { text-align: right; padding-right: 7px; }
 .stats :is(th, td):not(:first-child) { text-align: right; padding-inline: 10px; } .stats table { width: auto; }
 /* The emulator: the settings under its buttons, beside them the log, the newest line at the bottom. A fixed height, so that the app below does not jump */
 .emu .controls { flex: 1; display: flex; align-items: stretch; gap: 24px; } .emu .remote { flex: none; } .emu .remote > p { display: flex; gap: 8px; margin: 0 0 8px; }
@@ -263,10 +263,8 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 .emu .say ::selection { background: #4f7fb8; color: #fff; }
 @media (max-width: 1000px) { .emu { flex-wrap: wrap; padding-inline: 14px; gap: 6px 18px; } .emu .sim { order: 1; flex: 1 0 100%; } .emu > a { margin-left: auto; padding-top: 8px; } .emu .controls { flex-direction: column; gap: 8px; } .emu .opts { grid-template-columns: repeat(2, max-content); gap: 3px 22px; }
   .emu .say { flex: none; height: 134px; border: 0; } .emu .say > div { padding-left: 0; } .emu .say .waits { margin-left: 0; padding-left: 8px; } }
-.protocol .total, .protocol .vals .total { padding-right: 16px; }
 /* No lines around the empty corners above the names and above the total */
-.protocol { border-top: 0; } .protocol .vals > :is(:first-child, :last-child) { border-top: 0; }
-@media (max-width: 1000px) { .protocol .total, .protocol .vals .total { padding-right: 12px; } }
+.protocol { border-top: 0; } .protocol .vals > :first-child { border-top: 0; }
 /* The fight in the top bar: its number, the names, undo, a void question, a minus to be decided. No row of its own */
 .top { flex-wrap: nowrap; min-height: 46px; padding-block: 3px; } #fhead { display: flex; align-items: center; gap: 8px; min-height: 0; min-width: 0; white-space: nowrap; }
 #fhead h1 { font-size: 17px; } #fhead .quiet { padding: 4px 9px; font-size: 14px; } #fhead .icon { margin-right: 6px; } #fhead .doubt { margin: 0 0 0 6px; padding-block: 1px; font-size: 14px; line-height: 1.1; } #fhead .doubt button { padding: 4px 9px; }
@@ -438,5 +436,8 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 .links .shade .icon { display: block !important; }
 /* The name of the theme never widens anything: a long one is cut, the whole of it is in the hint */
 .floor:has(.where) > .theme { grid-column-end: 2 !important; }
-.floor > .theme .num { display: block; } .floor > .theme .num i { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.protocol .theme button { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* As high as the longest name in the fight, so nothing moves from theme to theme. */
+.floor > .theme { display: grid; align-items: end; white-space: normal; } .floor > .theme > i { grid-area: 1 / 1; min-width: 0; font-style: normal; overflow-wrap: anywhere; text-wrap: balance; } .floor > .theme .room { visibility: hidden; } .floor > .theme .room::after { content: attr(data-name); } .floor > .theme .num [data-was]::before { width: 100%; } .floor > .theme .num { display: block; } .floor > .theme .num i { display: block; white-space: normal; }
+.protocol .theme { vertical-align: bottom; } /* The name of the theme that is played is bold: the room for it is there from the start. */
+.protocol .theme button > span, .protocol .theme button::after { grid-area: 1 / 1; min-width: 0; } .protocol .theme button::after { content: attr(data-name); font-weight: 700; visibility: hidden; }
+.protocol .theme button { display: grid; align-items: end; width: 100%; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }

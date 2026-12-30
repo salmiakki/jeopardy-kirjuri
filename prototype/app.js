@@ -940,7 +940,7 @@ function floorHtml(f) {
   const a = target(f), big = a && (a.id === f.fresh || a.id === picked), state = app.base.state, over = f.q >= size(f);
   // The two arrows are never chosen by themselves: either the whole place is, or a big button.
   const arrow = (key, by, title, off) => `<button class="${isPushed(key) ? 'pushed' : ''}" tabindex="-1" data-act="step" data-by="${by}" ${off ? 'disabled' : ''} title="${title}" aria-label="${title.split(' (')[0]}">${icon(key)}</button>`;
-  const where = (q) => `<div class="theme" title="${esc(themeTitle(Math.floor(q / 5), 'full'))}"><i class="num"><i>${esc(themeName(q))}</i></i></div>
+  const where = (q) => `<div class="theme" title="${esc(themeTitle(Math.floor(q / 5), 'full'))}"><i class="num"><i>${esc(themeName(q))}</i></i>${Array.from({ length: f.themes }, (_, k) => `<i class="room" data-name="${esc(themeTitle(k))}" aria-hidden="true"></i>`).join('')}</div>
     <div class="where ${mode(f)} ${onQuestion || mode(f) === 'idle' && isChosen('next', f) ? 'picking' : ''}" data-shown="${q}">${arrow('prev', -1, 'Предыдущий вопрос (Shift + ←)', !q)}
     <span><b><i class="num"><i>${VALUES[q % 5]}</i></i></b><em class="tape" style="--at:${q % 5}" aria-hidden="true"><i></i>${VALUES.map((v, i) => `<u class="${i === q % 5 ? 'now' : ''}" data-act="goto" data-q="${q - q % 5 + i}">${v}</u>`).join('')}</em></span>${arrow('next', 1, 'Следующий вопрос (Shift + →)')}</div>`;
   if (big) return bar('p', seatStyle(a.seat), where(a.q), `<i class="who-no">P${a.seat + 1}</i><span class="who-name">${esc(f.seats[a.seat])}</span>`, noteFor(f, a)) + answersHtml(f);
@@ -967,7 +967,7 @@ const LEAST = 20, COMFY = 36;  // px: a smaller cell is hard to hit; more than t
 const pen = document.createElement('canvas').getContext('2d');
 function boardSize(f) {
   const small = innerWidth <= 1000, best = innerHeight <= 700 ? 23 : small || innerHeight <= 900 ? 29 : COMFY;
-  const sum = small ? 38 : 48, total = small ? 62 : 88, width = ($('#board')?.clientWidth || 1000) - total;
+  const sum = small ? 38 : 48, width = $('#board')?.clientWidth || 1000;
   pen.font = `500 ${small ? 13 : 15}px ${getComputedStyle(document.body).fontFamily}`;
   const wide = (s) => Math.ceil(pen.measureText(s).width) + (small ? 38 : 54);  // with the badge
   const full = Math.max(...f.seats.map(wide)), least = Math.max(...f.seats.map((name, i) => wide(name && shortName(f, i))));
@@ -978,21 +978,21 @@ function boardSize(f) {
   const names = f.seats.map((name, i) => (name && wide(name) > spare ? shortName(f, i) : name));
   const name = Math.max(...names.map(wide)), cell = Math.max(LEAST, Math.min(best, Math.floor(((width - name) / inRow - sum) / 5)));
   const col = (px, n = 1) => `<col span="${n}" style="width:${px}px">`;
-  return { inRow, names, open: (n) => `<table class="protocol" style="--cell:${cell}px;width:${name + n * (5 * cell + sum) + total}px">
-    <colgroup>${col(name)}${(col(cell, 5) + col(sum)).repeat(n)}${col(total)}</colgroup>` };
+  return { inRow, names, open: (n) => `<table class="protocol" style="--cell:${cell}px;width:${name + n * (5 * cell + sum)}px">
+    <colgroup>${col(name)}${(col(cell, 5) + col(sum)).repeat(n)}</colgroup>` };
 }
 const perRow = (f) => boardSize(f).inRow;
 function boardHtml(f) {
   const { inRow: PER_ROW, names, open } = boardSize(f);
   const cellOf = (q, seat) => f.answers.findLast((a) => a.q === q && a.seat === seat);
-  const locked = f.status === 'done' ? 'disabled' : '', totals = [0, 0, 0, 0];
+  const locked = f.status === 'done' ? 'disabled' : '';
   let html = '';
   for (let from = 0; from < f.themes; from += PER_ROW) {
     const themes = [...Array(Math.min(PER_ROW, f.themes - from)).keys()].map((i) => from + i);
     const now = (t) => (f.q < size(f) && Math.floor(f.q / 5) === t ? 'now' : '');
-    const head = `<tr><th></th>${themes.map((t) => `<th class="theme ${now(t)}" colspan="6"><button data-act="goto" data-q="${t * 5}" ${locked} title="${esc(themeTitle(t, 'full'))}. Перейти к этой теме">${esc(themeTitle(t))}</button></th>`).join('')}<th></th></tr>
+    const head = `<tr><th></th>${themes.map((t) => `<th class="theme ${now(t)}" colspan="6"><button data-act="goto" data-q="${t * 5}" ${locked} title="${esc(themeTitle(t, 'full'))}. Перейти к этой теме" data-name="${esc(themeTitle(t))}"><span>${esc(themeTitle(t))}</span></button></th>`).join('')}</tr>
       <tr class="vals"><th></th>${themes.map((t) => VALUES.map((v, i) => { const q = t * 5 + i; return `<th class="${i ? '' : 'first'} ${q === f.q ? 'cur' : ''} ${f.cut.includes(q) ? 'cut' : ''}">
-        <button data-act="goto" data-q="${q}" ${locked} title="Сделать текущим: тема ${t + 1}, ${v}">${v}</button></th>`; }).join('') + `<th class="part">Σ<sub>${t + 1}</sub></th>`).join('')}<th class="total">Всего</th></tr>`;
+        <button data-act="goto" data-q="${q}" ${locked} title="Сделать текущим: тема ${t + 1}, ${v}">${v}</button></th>`; }).join('') + `<th class="part">Σ<sub>${t + 1}</sub></th>`).join('')}</tr>`;
     const rows = f.seats.map((name, seat) => {
       if (!name) return '';
       const cells = themes.map((t) => {
@@ -1005,10 +1005,9 @@ function boardHtml(f) {
           return `<td class="${i ? '' : 'first'} ${q === f.q ? 'cur' : ''} ${f.cut.includes(q) ? 'cut' : ''}"><button class="c ${res}" data-act="cell" data-q="${q}" data-seat="${seat}" ${locked}
             aria-label="${esc(name)}, тема ${t + 1}, ${v}: ${!a ? 'пусто' : a.moot ? 'не считается' : RESULT[stateOf(a)]}">${sign}</button></td>`;
         }).join('');
-        totals[seat] += sum;
         return `${row}<td class="part">${any ? num(sum) : ''}</td>`;
       }).join('');
-      return `<tr ${seatStyle(seat)}><th class="name" title="${esc(name)}"><i class="seat-no">P${seat + 1}</i>${esc(names[seat])}</th>${cells}<td class="total"><span class="s"><b>${num(totals[seat])}</b></span></td></tr>`;
+      return `<tr ${seatStyle(seat)}><th class="name" title="${esc(name)}"><i class="seat-no">P${seat + 1}</i>${esc(names[seat])}</th>${cells}</tr>`;
     }).join('');
     html += `${open(themes.length)}${head}${rows}</table>`;
   }
