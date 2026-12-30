@@ -27,6 +27,15 @@ function show(text) {
   $('close').disabled = !port;
 }
 
+// When a port closes, the system drops its lines DTR and RTS, and an ESP32 restarts if RTS stays up a moment longer.
+// So both go down now, RTS first, and closing the page changes nothing.
+async function calm(port) {
+  try {
+    await port.setSignals({ requestToSend: false });
+    await port.setSignals({ dataTerminalReady: false });
+  } catch { /* not every port has them */ }
+}
+
 async function connect(filters) {
   let chosen;
   try { chosen = await navigator.serial.requestPort({ filters }); } catch { return; }  // the window was closed
@@ -35,6 +44,7 @@ async function connect(filters) {
     add(`-- не открылся: ${e.message}`);
     return;
   }
+  await calm(chosen);
   port = chosen;
   openedAt = performance.now();
   $('boot').textContent = '';

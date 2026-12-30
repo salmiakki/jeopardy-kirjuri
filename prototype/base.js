@@ -42,6 +42,15 @@ function show(colour, text, connected = false) {
   render();
 }
 
+// When a port closes, the system drops its lines DTR and RTS, and an ESP32 restarts if RTS stays up a moment longer.
+// So both go down now, RTS first, and closing the page changes nothing.
+async function calm(port) {
+  try {
+    await port.setSignals({ requestToSend: false });
+    await port.setSignals({ dataTerminalReady: false });
+  } catch { /* not every port has them */ }
+}
+
 async function open(chosen) {
   if (port) return;
   port = chosen;
@@ -52,6 +61,7 @@ async function open(chosen) {
     toast('Порт базы занят другой программой или вкладкой');
     return;
   }
+  await calm(port);
   keep('-- connected');
   show('--ok', 'База подключена', true);
   const text = new TextDecoder(), split = new LineSplitter(), log = new BaseLog();
