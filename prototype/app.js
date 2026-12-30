@@ -274,9 +274,13 @@ function setMark(f, id, result) {
 // Minuses that are still to be decided; on one question the earliest comes first.
 const doubts = (f) => f.answers.filter((a) => a.maybe && a.q !== null).sort((a, b) => a.q - b.q);
 
+// A fight that is over is corrected only after a question, and stays over. Leaving its page ends that.
+let fixing = null;
+const frozen = (f) => f.status === 'done' && fixing !== f;
+
 function addMove(e, at = F().log.length) {
   const f = F();
-  if (f.status === 'done') return;
+  if (f.status === 'done' && !(fixing === f && e.type === 'manual')) return;
   if (SIM && e.type === 'drop') room.note('key', 'app', 'Ой').seat = [...f.answers, ...f.strays].find((a) => a.id === e.id)?.seat;
   f.log.splice(at, 0, e);
   undo.push({ f, event: e });
@@ -763,7 +767,8 @@ const ACTIONS = {
     replay(F());
     room.playing = false;
   },
-  reopen: () => { F().status = 'live'; replay(F()); },
+  fix: () => { const box = $('#dlg-fix'); $('#fix-of').textContent = `Бой ${F().n} завершён`; box.showModal(); },
+  fixed: () => { fixing = null; undo = []; },
   themes: (d) => {
     const step = +d.step;
     const f = F(), n = f.themes + step;
@@ -934,8 +939,8 @@ function floorHtml(f) {
   const bar = (cls, style, where, title, note, tools = '') => `<section class="floor ${cls}" ${style} aria-live="assertive">
     ${where}<div class="what"><b class="who">${title}</b><span class="note">${note}</span></div>${cls === 'p' ? latesHtml(target(f)) : ''}${where && barButton(f)}${tools}</section>`;
   if (f.status === 'done') {
-    return bar('', '', '', 'Бой завершён', sentText(f), `<div class="idle">${app.sheet?.ready ? `<button class="${f.sent?.key === blockKey(f) ? '' : 'primary'}" data-act="sheet-write">Записать в таблицу</button>` : ''}
-      ${f === past().at(-1) && !going() ? `<button data-act="view" data-v="fights" title="Открыть «Бои» и выбрать, кто играет дальше">Состав на бой ${nextNumber()}</button>` : ''}<button data-act="reopen">Вернуться к правке</button></div>`);
+    return bar('', '', '', `Бой ${f.n} завершён`, fixing === f ? 'Нажмите на клетку: +, ещё раз −, ещё раз пусто.' : sentText(f), `<div class="idle">${app.sheet?.ready ? `<button class="${f.sent?.key === blockKey(f) ? '' : 'primary'}" data-act="sheet-write">Записать в таблицу</button>` : ''}
+      ${f === past().at(-1) && !going() ? `<button data-act="view" data-v="fights" title="Открыть «Бои» и выбрать, кто играет дальше">Состав на бой ${nextNumber()}</button>` : ''}${fixing === f ? '<button data-act="fixed">Готово</button>' : ''}</div>`);
   }
   const a = target(f), big = a && (a.id === f.fresh || a.id === picked), state = app.base.state, over = f.q >= size(f);
   // The two arrows are never chosen by themselves: either the whole place is, or a big button.
@@ -985,14 +990,15 @@ const perRow = (f) => boardSize(f).inRow;
 function boardHtml(f) {
   const { inRow: PER_ROW, names, open } = boardSize(f);
   const cellOf = (q, seat) => f.answers.findLast((a) => a.q === q && a.seat === seat);
-  const locked = f.status === 'done' ? 'disabled' : '';
+  // When it is over, a click anywhere in the table asks first.
+  const locked = f.status === 'done', shut = frozen(f), go = (q) => (locked ? 'tabindex="-1"' : `data-act="goto" data-q="${q}"`);
   let html = '';
   for (let from = 0; from < f.themes; from += PER_ROW) {
     const themes = [...Array(Math.min(PER_ROW, f.themes - from)).keys()].map((i) => from + i);
-    const now = (t) => (f.q < size(f) && Math.floor(f.q / 5) === t ? 'now' : '');
-    const head = `<tr><th></th>${themes.map((t) => `<th class="theme ${now(t)}" colspan="6"><button data-act="goto" data-q="${t * 5}" ${locked} title="${esc(themeTitle(t, 'full'))}. Перейти к этой теме" data-name="${esc(themeTitle(t))}"><span>${esc(themeTitle(t))}</span></button></th>`).join('')}</tr>
-      <tr class="vals"><th></th>${themes.map((t) => VALUES.map((v, i) => { const q = t * 5 + i; return `<th class="${i ? '' : 'first'} ${q === f.q ? 'cur' : ''} ${f.cut.includes(q) ? 'cut' : ''}">
-        <button data-act="goto" data-q="${q}" ${locked} title="Сделать текущим: тема ${t + 1}, ${v}">${v}</button></th>`; }).join('') + `<th class="part">Σ<sub>${t + 1}</sub></th>`).join('')}</tr>`;
+    const now = (t) => (!locked && f.q < size(f) && Math.floor(f.q / 5) === t ? 'now' : '');
+    const head = `<tr><th></th>${themes.map((t) => `<th class="theme ${now(t)}" colspan="6"><button ${go(t * 5)} title="${esc(themeTitle(t, 'full'))}${locked ? '' : '. Перейти к этой теме'}" data-name="${esc(themeTitle(t))}"><span>${esc(themeTitle(t))}</span></button></th>`).join('')}</tr>
+      <tr class="vals"><th></th>${themes.map((t) => VALUES.map((v, i) => { const q = t * 5 + i; return `<th class="${i ? '' : 'first'} ${!locked && q === f.q ? 'cur' : ''} ${f.cut.includes(q) ? 'cut' : ''}">
+        <button ${go(q)} ${locked ? '' : `title="Сделать текущим: тема ${t + 1}, ${v}"`}>${v}</button></th>`; }).join('') + `<th class="part">Σ<sub>${t + 1}</sub></th>`).join('')}</tr>`;
     const rows = f.seats.map((name, seat) => {
       if (!name) return '';
       const cells = themes.map((t) => {
@@ -1002,7 +1008,7 @@ function boardHtml(f) {
           all.forEach((x) => { sum += x.result === 'ok' ? v : x.result === 'no' ? -v : 0; });
           any ||= Boolean(a);
           const res = !a ? '' : a.moot ? 'moot' : isOpen(a) ? 'open' : stateOf(a), sign = { ok: '+', no: '−', maybe: '−?', open: '?', moot: a?.was === 'ok' ? '+' : '−' }[res] || '';
-          return `<td class="${i ? '' : 'first'} ${q === f.q ? 'cur' : ''} ${f.cut.includes(q) ? 'cut' : ''}"><button class="c ${res}" data-act="cell" data-q="${q}" data-seat="${seat}" ${locked}
+          return `<td class="${i ? '' : 'first'} ${!locked && q === f.q ? 'cur' : ''} ${f.cut.includes(q) ? 'cut' : ''}"><button class="c ${res}" ${shut ? '' : 'data-act="cell"'} data-q="${q}" data-seat="${seat}"
             aria-label="${esc(name)}, тема ${t + 1}, ${v}: ${!a ? 'пусто' : a.moot ? 'не считается' : RESULT[stateOf(a)]}">${sign}</button></td>`;
         }).join('');
         return `${row}<td class="part">${any ? num(sum) : ''}</td>`;
@@ -1012,7 +1018,7 @@ function boardHtml(f) {
     html += `${open(themes.length)}${head}${rows}</table>`;
   }
   const least = usedThemes(f);
-  return `<div class="scroll">${html}</div>${locked ? '' : `<p class="tools"><button data-act="themes" data-step="1" ${f.themes >= MAX_THEMES ? 'disabled' : ''}>Добавить тему</button>
+  return `<div class="scroll" ${shut ? 'data-act="fix"' : ''}>${html}</div>${locked ? '' : `<p class="tools"><button data-act="themes" data-step="1" ${f.themes >= MAX_THEMES ? 'disabled' : ''}>Добавить тему</button>
     <button data-act="themes" data-step="-1" ${f.themes <= least ? 'disabled' : ''}>Убрать последнюю тему</button>
     <span>Нажмите на клетку: +, ещё раз −, ещё раз пусто.</span></p>`}`;
 }
@@ -1255,6 +1261,7 @@ const TIPS = {
   edit: 'Исправить имена игроков, номер боя или записать, какие темы играли.',
   next: ['Выключено. Когда отсчёт закончился, вопрос остаётся. К следующему переходите сами: Enter или Shift + →. Нажмите, чтобы переходил сам.', 'Когда отсчёт закончился, текущим сразу становится следующий вопрос. Нажмите, чтобы переходить самому.'],
 };
+$('#dlg-fix form').addEventListener('submit', (e) => { if (e.submitter?.value === 'ok') { fixing = F(); undo = []; render(); } });
 function renderFight() {
   const f = F();
   if (!$('#floor')) setMain(`<div id="floor"></div><div class="seats" id="seats"></div><div id="board"></div><div id="stats"></div><section class="log" id="log"></section>`);
@@ -1270,7 +1277,7 @@ function renderFight() {
   }
   if (SIM) { part('#sim', simHtml()); drawLog(); }
   const small = (act, text, key = '') => `<button class="quiet" data-act="${act}" data-tip="${TIPS[act]}" aria-label="${text}" ${act === 'undo' && !undo.length ? 'disabled' : ''}>${icon(act)}<span>${text}</span>${key && ` <kbd>${key}</kbd>`}</button>`;
-  part('#fhead', `${navHtml(f)}${f.status === 'done' ? '' : small('edit', 'Имена, номер и темы')
+  part('#fhead', `${navHtml(f)}${f.status === 'done' ? (fixing === f ? small('undo', 'Отменить', 'U') : '') : small('edit', 'Имена, номер и темы')
     + (f.log.length ? small('undo', 'Отменить', 'U') + small('cut', 'Снять вопрос', 'X') : '')}${doubtHtml(f)}`);  // the fight is finished from the bar, after the last question
   noticeMove(f);
   const said = app.base.state === 'running' && !still.matches ? $('.floor .said') : null, left = said && copyOf(said);
@@ -1421,6 +1428,7 @@ document.addEventListener('submit', (e) => {
 });
 
 function render() {
+  if (view !== 'fight' || fixing !== F()) fixing = null;
   if (app.second || room.skipping) return;
   writeAddress();
   settle();
@@ -1521,7 +1529,7 @@ document.addEventListener('keydown', (e) => {
   // Shift + digit is the button of a player, only in the emulation.
   const run = n >= 0 ? () => (e.shiftKey ? SIM && n < 4 && app.base.press(n) : pressButton(n)) : KEYS[code] || KEYS[code.replace('Numpad', 'Digit')];
   if (!run) return;
-  if (!f || f.status === 'done') return;
+  if (!f || f.status === 'done' && !(fixing === f && code === 'KeyU')) return;
   e.preventDefault();
   run();
   render();

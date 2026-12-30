@@ -89,7 +89,7 @@ try{
  ok(V()===30&&C(1,2).textContent===''&&C(2,2).textContent==='?','on the floor');C(0,0).click();C(0,0).click();ok(sc()==='10,20,0,0'&&V()===30&&target().seat===2,'after discussion '+sc()+V());
  // same sign in the journal takes the mark back; finishing does not ask about an unmarked press
  document.querySelector('.journal .set [aria-pressed=true]').click();ok(sc().split(',').filter(x=>x!=='0').length===1,'same sign again '+sc());key('KeyU');
- ok(document.querySelectorAll('.stats tr')[1].children[6].textContent.trim()==='1'&&document.querySelector('.seat .sc small').textContent==='+10 0','stats shown');ACTIONS.finish();ok(F().status==='done'&&!F().answers.some(isOpen)&&sc()==='10,20,0,0','finish '+sc());ACTIONS.reopen();view='fight';render();
+ ok(document.querySelectorAll('.stats tr')[1].children[6].textContent.trim()==='1'&&document.querySelector('.seat .sc small').textContent==='+10 0','stats shown');ACTIONS.finish();ok(F().status==='done'&&!F().answers.some(isOpen)&&sc()==='10,20,0,0','finish '+sc());(F().status='live',replay(F()));view='fight';render();
  // the big buttons: arrows choose, Enter confirms, exactly one is visibly chosen
  const big=()=>{const n=['ok','no','reset','maybe','start','stop','next','prev'].find(x=>document.querySelector('.answers .chosen.'+x))||(!onQuestion&&document.querySelector('.where.picking')?'next':'');return ({answer:['ok','no','reset','maybe'],again:['next','reset'],timer:['stop'],idle:['prev','start','next']})[mode()].map(x=>x===n?1:0).join('')};
  F().themes=6;ACTIONS['sim-new']();room.clear();render();ok(big()==='010','START is chosen');key('ArrowRight');ok(big()==='010','nothing to the right of START');
@@ -261,7 +261,7 @@ ACTIONS['sim-new']();room.clear();render();
  fresh();for(const k of [1,2,3])press(k,'KeyM');press(4,'Minus');ok(V()===20&&sc()==='-10,-10,-10,-10','all tried');decide('ok');ok(V()===20&&sc()==='10,0,0,0','all tried, first right '+sc()+V());
  fresh();press(1,'KeyM');app.base.reset();key('KeyS');advance(10100);ok(V()===20,'timeout');decide('ok');ok(V()===20&&sc()==='10,0,0,0','after timeout '+V());
  fresh();press(1,'Minus');press(2,'Equal');C(0,0).click();ok(sc()==='0,10,0,0','plain minus never removes a plus by a click '+sc());key('KeyU');setMark(F(),F().answers[0].id,'ok');ok(sc()==='-10,10,0,0','plain minus: refused');
- press(3,'KeyM');ACTIONS.finish();ok(F().status==='done'&&sc()==='-10,10,-20,0','undecided stays a minus');ACTIONS.reopen();view='fight';render();
+ press(3,'KeyM');ACTIONS.finish();ok(F().status==='done'&&sc()==='-10,10,-20,0','undecided stays a minus');(F().status='live',replay(F()));view='fight';render();
  // fights of one, two and three players: the question is over when everybody has tried
  for(const n of [1,2,3]){T.fights[current]={...fight(...F().seats.map((x,i)=>i<n?x||'Снифф':'')),themes:2};room.clear();app.base.reset();undo=[];render();
   for(let i=1;i<=n;i++)press(i,'Minus');ok(V()===20&&size(F())===10,n+' players: all tried');app.base.press(3);ok(!target(),n+' players: empty seat ignored');

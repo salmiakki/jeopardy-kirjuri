@@ -441,3 +441,6 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 .protocol .theme { vertical-align: bottom; } /* The name of the theme that is played is bold: the room for it is there from the start. */
 .protocol .theme button > span, .protocol .theme button::after { grid-area: 1 / 1; min-width: 0; } .protocol .theme button::after { content: attr(data-name); font-weight: 700; visibility: hidden; }
 .protocol .theme button { display: grid; align-items: end; width: 100%; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
+/* The buttons after a fight are next to the words, at the same place before and after it is ended. */
+.floor:has(> .idle) > .what { flex: 0 1 460px; }
+@media (max-width: 1000px), (max-height: 900px) { .floor:has(> .idle) { min-height: 76px; } }  /* room for the line under the words */
