@@ -220,6 +220,34 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 /* ---- The score on one line ---- */
 .seat .sc { display: flex; align-items: baseline; justify-content: flex-end; gap: 10px; } .seats { margin-top: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
+/* ---- Low window, or half a laptop's screen: the whole fight without scrolling ---- */
+@media (max-width: 1000px), (max-height: 900px) {
+  .top { padding-block: 4px; } main { padding-block: 10px; } .head { margin-bottom: 8px; } #fhead { min-height: 42px; } #fhead h1 { font-size: 21px; } #fhead .quiet { padding: 6px 11px; font-size: 15px; }
+  .floor { min-height: 72px; padding-block: 6px; } .what .who { font-size: 32px; } .floor.p .who { padding-block: 3px 5px; }
+  .where span { width: auto; min-width: 82px; } .where b { font-size: 32px; }
+  .answers { margin: 10px 0 12px; } .answers button { height: 66px; gap: 4px; } .answers button b { font-size: 20px; } .answers .maybe b { font-size: 17px; } .answers.side button { height: 58px; }
+  .needs { margin: 0; padding: 5px 12px; font-size: 14px; } .seats { margin: 8px 0 10px; } .seat { padding: 2px 4px 4px; min-height: 0; } .seat .s { font-size: 26px; }
+  .protocol { margin-bottom: 10px; } .protocol .theme { padding: 3px 0 0; } .protocol .vals button { padding: 0 0 2px; } .c { font-size: 21px; } .protocol .total { font-size: 17px; }
+}
+@media (max-width: 1000px) {
+  .top { padding-inline: 14px; gap: 10px; flex-wrap: nowrap; } .links { gap: 2px; min-width: 0; } main { padding-inline: 12px; } #fhead { gap: 8px; flex-wrap: nowrap; } #fhead h1 { white-space: nowrap; } #fhead .quiet { white-space: nowrap; }
+  /* a minus to be decided takes the room of the words, so that nothing moves down */
+  #fhead:has(.doubt) .quiet { font-size: 0; } #fhead:has(.doubt) .quiet .icon { width: 17px; height: 17px; margin: 0; } .doubt { min-width: 0; font-size: 14px; } .doubt button { padding: 5px 9px; }
+  .floor { gap: 14px; padding-inline: 10px; } .floor:has(.side) { padding-left: 10px; } .what .who { font-size: 27px; line-height: 1.1; } .who-no { padding-right: 10px; margin-right: 11px; } .answers.side button { width: 170px; } .answers.side .next b { font-size: 15px; }
+  .answers:not(.side) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.15fr) minmax(0, .6fr) minmax(0, 1fr); gap: 9px; } .answers button b { font-size: 16px; gap: 6px; } .answers .maybe b { font-size: 16px; } .answers button span { gap: 3px; }
+  .answers kbd { min-width: 19px; padding: 0 4px; font-size: 11px; }
+  .needs span { display: none; }
+  /* the name on the left, on two lines if it is long; beside it the score, and under the score what was won and lost */
+  .seats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .seat { gap: 6px; padding-inline: 0; } .seat .p { font-size: 12px; padding: 3px 5px; }
+  .seat .n { font-size: 14px; min-width: 0; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; } .seat .sc { flex-direction: column; align-items: flex-end; gap: 1px; line-height: 1; } .seat .sc small { font-size: 12px; } .seat .s { font-size: 21px; } .seat .lag { font-size: 12px; }
+  .protocol .name { font-size: 13px; line-height: 1.05; padding: 0 3px 0 0; } .protocol .seat-no { font-size: 11px; padding: 3px 4px; margin-right: 5px; } .protocol .name { display: table-cell; } .protocol .total { font-size: 16px; } .protocol .vals .total { font-size: 12px; letter-spacing: -.02em; }
+  .protocol .part, .protocol .vals button, .protocol .vals .part { font-size: 13px; }
+}
+@media (max-width: 720px) { .seat { gap: 4px; } .seat .n { font-size: 13px; letter-spacing: -.01em; } .seat .s { font-size: 19px; } .seat .p { padding-inline: 4px; } .answers button b { font-size: 15px; gap: 4px; } .answers .maybe b { font-size: 15px; } .answers button span { gap: 2px; } .answers kbd { padding: 0 3px; } }
+@media (max-height: 700px) {
+  main { padding-block: 5px; } .head { margin-bottom: 5px; } #fhead { min-height: 36px; } #fhead .quiet { padding-block: 3px; } .floor { min-height: 58px; padding-block: 2px; } .where { padding: 0 4px; } .where button { padding-block: 7px; } .where b { font-size: 26px; }
+  .answers { margin: 7px 0 9px; } .answers button { height: 54px; gap: 2px; } .answers.side button { height: 50px; } .seats { margin: 4px 0 7px; } .protocol { margin-bottom: 6px; } .protocol .theme, .protocol .vals button { line-height: 1.2; } .c { font-size: 18px; }
+}
 /* Statistics: the score and its two parts first, then the values */
 .stats :is(th, td):is(:nth-child(5), :nth-child(7), :nth-child(12)) { border-left: 1px solid #46484d; }
 .tools button .icon { margin-right: 7px; }
