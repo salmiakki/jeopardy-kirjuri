@@ -1,0 +1,23 @@
+:root { --bg: #1e1f21; --line: #35373b; --text: #dedcd6; --muted: #9d9c97; --edge: #131416; --btn: linear-gradient(#404246, #35373b); --size: 20px; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 16px/1.45 "Golos Text", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.app { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--left, 42%) 9px minmax(0, 1fr); }
+iframe { width: 100%; height: 100%; border: 0; }
+.pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.grip { position: relative; background: #17181a; border-inline: 1px solid var(--line); cursor: col-resize; touch-action: none; }
+.grip::after { content: ""; position: absolute; inset: calc(50% - 20px) 2px auto; height: 40px; border-radius: 2px; background: #6b6e74; } .grip:hover, .dragging .grip { background: #35373b; }
+.dragging { cursor: col-resize; user-select: none; } .dragging iframe { pointer-events: none; }
+.pane header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 12px; padding: 9px 16px 9px 8px; border-bottom: 1px solid var(--line); }
+.pane header button { min-width: 36px; height: 32px; padding: 0 9px; border: 1px solid var(--edge); border-radius: 7px; background: var(--btn); box-shadow: inset 0 1px 0 rgb(255 255 255 / .13), 0 2px 0 var(--edge); font-variant-numeric: tabular-nums; }
+.text { position: relative; flex: 1; overflow-y: auto; padding: 16px 20px 40px; font-size: var(--size); scrollbar-color: #55585e transparent; }
+h2 { margin: 0 0 12px; font-size: 1.2em; font-weight: 600; } h2 small { color: var(--muted); font-size: .7em; font-weight: 400; margin-left: 8px; }
+p { margin: 0; }
+@media (max-width: 1000px) { .app { grid-template-columns: 1fr; } .pane, .grip { display: none; } }
+[hidden] { display: none !important; }
+/* Folded */
+.pane header #fold { flex: none; display: grid; place-items: center; padding: 0; } .folded #fold svg { transform: scaleX(-1); }
+.app.folded { grid-template-columns: 52px minmax(0, 1fr); } .folded .grip, .folded .pane > :not(header), .folded header > :not(#fold) { display: none !important; }
+.folded .pane { border-right: 1px solid var(--line); } .folded .pane header { padding-inline: 8px; border-bottom: 0; }
+:root { color-scheme: dark; }

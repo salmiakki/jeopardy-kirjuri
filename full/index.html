@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kirjuri: темы и бой</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="pane.css"></head>
+<body>
+<div class="app">
+  <section class="pane" id="pane" aria-label="Темы">
+    <header><button id="fold" aria-expanded="true" title="Свернуть"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button></header>
+    <div class="text" id="text"><h2>Тем пока нет</h2></div>
+  </section>
+  <div class="grip" id="grip" role="separator" aria-orientation="vertical" aria-label="Граница между текстом и боем" title="Потяните, чтобы изменить ширину. Двойной щелчок — как было"></div>
+  <iframe id="fight" title="Бой"></iframe>
+  <script>document.getElementById('fight').src = `../prototype/${location.search}`;</script>
+</div>
+<script src="pane.js"></script>
+</body></html>
