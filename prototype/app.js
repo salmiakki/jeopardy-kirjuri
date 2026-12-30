@@ -681,7 +681,7 @@ const ACTIONS = {
   },
   shift: (d) => addMove({ type: 'shift', by: +d.by }, +d.from),
   pick: (d) => { picked = +d.id; },
-  theme: () => { document.documentElement.dataset.theme = light() ? 'dark' : 'light'; try { localStorage.setItem('kirjuri-theme', document.documentElement.dataset.theme); } catch { /* until the page is closed */ } },
+  theme: () => { const all = Object.keys(THEME_MODES); themeMode = all[(all.indexOf(themeMode) + 1) % all.length]; showTheme(); try { localStorage.setItem('kirjuri-theme', themeMode); } catch { /* until the page is closed */ } },
   step: (d) => {
     const f = F(), by = +d.by;
     turned.byHand = true;
@@ -778,12 +778,19 @@ function stats(answers) {
 const seatStats = (f, seat) => stats(f.answers.filter((a) => a.seat === seat));
 // ---- Rendering ----
 // A switch of what the app says. All its words lie in one place, so nothing moves when it is changed.
-// Light or dark, for the whole page. The button shows what it switches to.
-const light = () => document.documentElement.dataset.theme === 'light';
+// Light or dark, for the whole page. The button shows what is chosen.
+// «Авто» follows the system, also when it changes in the evening.
+const THEME_MODES = { auto: ['auto', 'как в системе', 'светлая'], light: ['sun', 'светлая', 'тёмная'], dark: ['moon', 'тёмная', 'как в системе'] };
+const systemLight = matchMedia('(prefers-color-scheme: light)');
+let themeMode = 'auto';
+try { const kept = localStorage.getItem('kirjuri-theme'); if (THEME_MODES[kept]) themeMode = kept; } catch { /* as in the system */ }
+const showTheme = () => { document.documentElement.dataset.theme = themeMode === 'auto' ? (systemLight.matches ? 'light' : 'dark') : themeMode; };
+systemLight.addEventListener('change', () => { showTheme(); render(); });
 const speechSwitch = (act, name, full, modes, now, tip, [on, off] = ['voice', 'mute']) => `<button class="voice" data-act="${act}" aria-pressed="${now !== 'off'}" data-tip="${tip}" aria-label="${full}: ${modes.find(([k]) => k === now)[1]}">${icon(now === 'off' ? off : on)}<span><i>${full}</i><u>${name}</u><s>: </s><span class="modes">${modes.map(([k, text]) => `<b class="${k === now ? 'now' : ''}">${text}</b>`).join('')}</span></span></button>`;
 function renderTop() {
   const link = app.link?.state || ['--muted', 'База'], sheet = app.sheet?.state() || ['--muted', 'Таблица'], ready = app.sheet?.ready;
-  part('#links', `<button class="voice shade" data-act="theme" aria-label="${light() ? 'Тёмная тема' : 'Светлая тема'}" data-tip="${light() ? 'Тёмная тема' : 'Светлая тема'}">${icon(light() ? 'moon' : 'sun')}</button><button class="voice auto-next" data-act="auto-next" aria-pressed="${autoNext}" data-tip="${TIPS.next[autoNext ? 1 : 0]}" aria-label="Время вышло: сразу следующий вопрос">${icon('after')}<span>Время вышло → дальше</span></button>
+  const [shade, now, then] = THEME_MODES[themeMode];
+  part('#links', `<button class="voice shade" data-act="theme" aria-label="Тема: ${now}" data-tip="Тема: ${now}. Нажмите, чтобы стала ${then}.">${icon(shade)}</button><button class="voice auto-next" data-act="auto-next" aria-pressed="${autoNext}" data-tip="${TIPS.next[autoNext ? 1 : 0]}" aria-label="Время вышло: сразу следующий вопрос">${icon('after')}<span>Время вышло → дальше</span></button>
     ${speechSwitch('voice', 'Имя', 'Имя вслух', Object.entries(VOICE).map(([k, v]) => [k, v[1]]), voice.mode, VOICE[voice.mode][2])}
     ${speechSwitch('score-mode', 'Счёт', 'Напоминать о счёте', Object.entries(SCORE).map(([k, v]) => [k, v.label]), scoreMode, SCORE[scoreMode].tip, ['bell', 'bell-off'])}
     ${SIM ? '<button data-act="open-link" class="fixed connected" title="База подключена" disabled>База ✓</button>' : `<button data-act="open-link" class="${app.link?.connected ? 'connected' : 'off'}" style="--c:var(${link[0]})" title="${esc(link[1])}" aria-label="${esc(link[1])}">${app.link?.connected ? 'База ✓' : 'Нет базы'}</button>`}
@@ -803,6 +810,7 @@ const behind = (ms) => (ms < 1000 ? `+${Math.round(ms)} мс` : `+${(ms / 1000).
 const lateList = (f, a) => (a.late || []).map((x) => `${esc(shortName(f, x.seat))} ${behind(x.behind)}`);
 // Line icons, 24 × 24.
 const ICONS = {
+  auto: '<circle cx="12" cy="12" r="8.500"/><path d="M12 3.500a8.500 8.500 0 0 1 0 17z" fill="currentColor"/>',
   sun: '<circle cx="12" cy="12" r="4.500"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/>',
   moon: '<path d="M20.500 14.500A8.700 8.700 0 1 1 9.500 3.500a7 7 0 0 0 11 11z"/>',
   ok: '<path d="M4 12.5l5.5 5.5L20 6.5"/>',

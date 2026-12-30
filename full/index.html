@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><script>document.documentElement.dataset.theme = (() => { try { return localStorage.getItem('kirjuri-theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; } })();</script><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kirjuri: темы и бой</title>
+<html lang="ru"><head><meta charset="utf-8"><script>document.documentElement.dataset.theme = (() => { let kept; try { kept = localStorage.getItem('kirjuri-theme'); } catch { /* as in the system */ } return /^(light|dark)$/.test(kept) ? kept : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; })();</script><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kirjuri: темы и бой</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="pane.css"><link rel="stylesheet" href="cards.css"><link rel="stylesheet" href="title.css"></head>
 <body>
