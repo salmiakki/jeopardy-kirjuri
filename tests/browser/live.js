@@ -85,7 +85,7 @@ addEventListener('load', async () => {
     press('.answers .start'); ok(text('#toast').includes('База не подключена') && !F().log.length, 'START explains'); key('KeyS'); key('Enter'); ok(!F().log.length, 'keys too');
     // the base
     const link = () => document.querySelector('#links :is(.connected, .off)'), wide = link().offsetWidth; ok(link().title === 'База не подключена' && link().textContent === 'Нет базы', 'not connected'); click('#base-btn'); await wait(); ok(link().title === 'База подключена' && link().textContent === 'База ✓' && link().offsetWidth === wide, 'connected, as wide as before');
-    press('.answers .start'); ok(text('#toast').includes('Эта прошивка базы не принимает START') && text('.needs').includes('перепрошейте') && !F().log.length, 'old firmware explains');
+    press('.answers .start'); ok(text('#toast').includes('Эта прошивка базы не принимает старт') && text('.needs').includes('перепрошейте') && !F().log.length, 'old firmware explains');
     await say('=== Quiz base ===', '[game] reset', '[game] round 1 started (8000 ms)');
     ok(app.base.state === 'running' && text('#clock') === '8', `clock ${text('#clock')}`); ok(text('.answers .stop').includes('🔧'), 'reset of the timer marked');
     key('KeyR'); ok(app.base.state === 'running' && text('#toast').includes('не принимает сброс') && sent.every((x) => x === 'HELLO'), `no pretend reset ${sent}`);

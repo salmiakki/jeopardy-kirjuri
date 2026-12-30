@@ -271,7 +271,7 @@ class Room {
   }
   byHost(action) { this.hostActs = true; try { return this.app.base[action](); } finally { this.hostActs = false; } }
   onBase(e) {
-    const name = e.type === 'start' ? 'START' : 'RESET', by = this.hostActs ? 'host' : 'app';
+    const name = e.type === 'start' ? 'Старт' : 'Сброс', by = this.hostActs ? 'host' : 'app';
     if (this.beeps && e.type === 'start') speaker.start();
     if (this.beeps && e.type === 'buzz') speaker.number(e.seat + 1);
     if (this.beeps && e.type === 'timeout') speaker.timeUp();
@@ -285,7 +285,7 @@ class Room {
     } else if (e.type === 'timeout') this.note('key', null, 'время вышло');
     else if (e.type === 'buzz') {
       this.broken = true;
-      this.note('key', e.seat, e.ms === null ? 'таймер не шёл' : `${(e.ms / 1000).toFixed(1).replace('.', ',')} с после START`);
+      this.note('key', e.seat, e.ms === null ? 'таймер не шёл' : `${(e.ms / 1000).toFixed(1).replace('.', ',')} с после старта`);
       this.note('tech', null, `база: P${e.seat + 1} первый`);
     } else if (e.type === 'late') this.note('key', e.seat, `на ${e.behind} мс позже`);
   }
