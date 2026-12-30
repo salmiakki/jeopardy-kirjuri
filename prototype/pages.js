@@ -1,4 +1,4 @@
-// The page beside the fight: who is here and who plays next («Бои»).
+// The pages around the fight: who is here and who plays next («Бои»), and the results («Итоги»).
 // Loaded before app.js, which draws them; everything here is called after both have loaded.
 'use strict';
 
@@ -233,7 +233,48 @@ function fightsHtml() {
     ${sets}</div></div>`;
 }
 
-const PAGES = { fights: fightsHtml };
+// ---- «Итоги» ----
+// Colour means only right or wrong here: players change seats from fight to fight.
+const comma = (x, digits) => x.toFixed(digits).replace('.', ',');
+function totals() {
+  const fights = past();
+  return [...new Set(fights.flatMap((f) => f.seats).filter(Boolean))].map((p) => {
+    const mine = fights.filter((f) => f.seats.includes(p));
+    const s = stats(mine.flatMap((f) => f.answers.filter((a) => f.seats[a.seat] === p)));
+    return { p, s, place: mine.reduce((x, f) => x + places(f)[f.seats.indexOf(p)], 0) / mine.length, fights: mine.length, themes: mine.reduce((x, f) => x + f.themes, 0) };
+  }).sort((a, b) => a.place - b.place || b.s.total - a.s.total);
+}
+const SQUARE = 28;  // px: a cell with an answer or a count is square, see pages.css
+function resultsHtml() {
+  const fights = past(), all = totals(), cell = (x, cls = '') => `<td class="${cls}">${x}</td>`, gap = '<td class="gap"></td>';
+  if (!all.length) return '<div class="head"><h2>Итоги</h2></div><p class="hint">Появятся после первого ответа.</p>';
+  const counts = (list, cls) => gap + list.map((x) => cell(x || '', `${cls} ${x ? 'some' : ''}`)).join('');
+  const answers = (s) => counts(s.right, 'good') + counts(s.wrong, 'bad');
+  const values = gap + VALUES.map((v) => `<th>${v}</th>`).join('') + gap + VALUES.map((v) => `<th>−${v}</th>`).join('');
+  // The columns go as in the spreadsheet; the scores by fight are not in it, so they come last.
+  const sums = (s) => cell(num(s.total)) + cell(num(s.plus)) + cell(num(s.minus)) + cell(s.ok) + cell(s.no);
+  const sumHead = '<th>Место</th><th class="total" aria-label="Очки">Σ</th><th class="total" aria-label="Очки за верные ответы">Σ+</th><th class="total" aria-label="Очки за неверные ответы">Σ−</th>';
+  const both = '<th colspan="2" class="both">Ответы<span><i>+</i><i>−</i></span></th>';
+  // One set of widths for all the tables here, so the same columns stand one under another.
+  const five = [8, ...VALUES.map(() => SQUARE)], shared = [208, 46, 46, 46, 46, 34, 34, ...five, ...five], each1 = Math.max(50, Math.ceil(92 / fights.length));
+  const table = (cls, widths) => `<table class="grid ${cls}" style="width:${widths.reduce((a, b) => a + b)}px"><colgroup>${widths.map((w) => `<col style="width:${w}px">`).join('')}</colgroup>`;
+  const name = (p) => `<span title="${esc(p)}">${esc(p)}</span>`;
+  const rows = all.map(({ p, s, place, fights: n, themes }) => `<tr><th><div>${name(p)}</div></th>${cell(comma(place, 2))}${sums(s)}${answers(s)}${gap}${cell(n)}${cell(themes)}${cell(s.ok + s.no ? `${comma(100 * s.ok / (s.ok + s.no), 1)}%` : '')}${gap}${fights.map((f) => {
+    const k = f.seats.indexOf(p);
+    return k < 0 ? cell('') : cell(num(seatStats(f, k).total), `seat-cell ${f.status === 'done' && won(f, k) ? 'won' : ''}`);
+  }).join('')}</tr>`).join('');
+  const each = fights.map((f) => {
+    const place = places(f), order = [0, 1, 2, 3].filter((k) => f.seats[k]).sort((a, b) => place[a] - place[b]);
+    return `<section><h4>Бой ${f.n}${f.status === 'done' ? '' : ' (идёт)'}</h4>
+      <div class="scroll">${table('one', shared)}<thead><tr><th></th>${sumHead}${both}${values}</tr></thead><tbody>
+      ${order.map((k) => `<tr><th><div><small>P${k + 1}</small>${name(f.seats[k])}</div></th>${cell(placeText(f, k))}${sums(seatStats(f, k))}${answers(seatStats(f, k))}</tr>`).join('')}</tbody></table></div></section>`;
+  }).join('');
+  return `<div class="head"><h2 class="set-name">${esc(T.name)}</h2></div>
+    <div class="scroll">${table('', [...shared, 8, 34, 40, 66, 8, ...fights.map(() => each1)])}<thead><tr><th></th>${sumHead}${both}${values}${gap}<th>Бои</th><th>Темы</th><th>Точность</th>${gap}${fights.map((f) => `<th>Бой ${f.n}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+    <h3 class="by">По боям</h3><div class="fights">${each}</div>`;
+}
+
+const PAGES = { fights: fightsHtml, results: resultsHtml };
 // Drawn piece by piece, so that what is typed, the focus and the place on the page survive.
 let asked = false;  // the field has the focus as soon as the page asks who has come
 // The names of the next line-up in motion. Only pictures of the names move, over the page: the lists already show
@@ -280,20 +321,20 @@ function renderPage(el) {
 }
 // The tab of a fight that nobody has started does the same as «Начать бой N», with the line-up on the page.
 // Not if its names were typed in by hand before anybody was marked, or if the emulator is already at it.
-const tabStarts = () => view === 'fights' && F() === blank() && !going() && present().length > 0
+const tabStarts = () => /fights|results/.test(view) && F() === blank() && !going() && present().length > 0
   && !(gathering() && !T.sample) && !(room.tasks.length && room.fight === F());
 // The way between the pages, in the top bar. The room for the number is kept.
 const navHtml = (f) => {
   const at = view === 'setup' ? 'fight' : view, off = tabStarts() && !nextSeats().some(Boolean), b = (v, text) => `<button data-act="view" data-v="${v}" ${off && v === 'fight' ? 'disabled' : ''} ${v === at ? 'aria-current="page"' : ''}>${text}</button>`;
-  return `<nav class="pages ${view === 'fight' && doubts(f).length ? 'beside-doubt' : ''}" aria-label="Разделы">${b('fights', 'Бои')}<h1>${b('fight', `Бой ${f.n}`)}</h1></nav>`;
+  return `<nav class="pages ${view === 'fight' && doubts(f).length ? 'beside-doubt' : ''}" aria-label="Разделы">${b('fights', 'Бои')}<h1>${b('fight', `Бой ${f.n}`)}</h1>${b('results', 'Итоги')}</nav>`;
 };
 
-// The address of the page: #fights, #fight-6. «Back» goes to the page before; full/ repeats it, and the title, in its own.
+// The address of the page: #fights, #fight-6, #results. «Back» goes to the page before; full/ repeats it, and the title, in its own.
 let address = null;
-const addressNow = () => (view === 'fights' ? '#fights' : `#fight-${F().n}`);
+const addressNow = () => (view === 'fights' || view === 'results' ? `#${view}` : `#fight-${F().n}`);
 function writeAddress() {
   const now = addressNow();
-  document.title = `${{ fights: 'Бои' }[view] || `Бой ${F().n}`} · Kirjuri`;
+  document.title = `${{ fights: 'Бои', results: 'Итоги' }[view] || `Бой ${F().n}`} · Kirjuri`;
   if (now === address) return;
   stopMotion();
   // The first time nothing is added: the page has just been opened at some address.
@@ -301,7 +342,7 @@ function writeAddress() {
   address = now;
 }
 function readAddress() {
-  const [, page, n] = /^#(fights|fight)(?:-(\d+))?$/.exec(location.hash) || [];
+  const [, page, n] = /^#(fights|results|fight)(?:-(\d+))?$/.exec(location.hash) || [];
   if (!page) return false;
   const i = T.fights.findIndex((f) => f.n === +n);
   if (i >= 0) current = i;

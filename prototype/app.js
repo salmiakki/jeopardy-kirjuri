@@ -1422,6 +1422,7 @@ function render() {
   writeAddress();
   settle();
   renderTop();
+  $('#main').dataset.view = view;
   if (view === 'fight') renderFight();
   else {
     part('#fhead', navHtml(F()));

@@ -77,8 +77,7 @@ button[data-tip]:disabled { opacity: 1; color: light-dark(#8f8575, #74736e); } b
 .grid { --good: #3b82e0; --bad: #dc4a44; font-size: 15px; background: light-dark(oklch(from #e6dbc9 calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #232426); }
 .grid th, .grid td { border: 1px solid light-dark(oklch(from #cbc0af calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #3b3d42); padding: 7px 6px; text-align: center; font-weight: 500; white-space: nowrap; }
 .grid thead th { background: light-dark(oklch(from #ebe0ce calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #1e1f21); color: var(--muted); font-size: 13px; padding: 5px 6px; } .grid tr > th:first-child { text-align: left; padding-inline: 10px 14px; }
-.grid .group { border-left: 2px solid light-dark(#a69c8c, #64676e); } .grid .groups th.good { color: light-dark(#335f91, #8fb8e8); } .grid .groups th.bad { color: light-dark(#9b3f3a, #ee958d); }
-.grid .sum { font-weight: 600; font-size: 17px; color: light-dark(#181309, #fff); }
+.grid .group { border-left: 2px solid light-dark(#a69c8c, #64676e); }
 .grid td[style*="--k"] { color: #fff; } .grid td.good[style] { background: color-mix(in oklab, var(--good) var(--k), light-dark(oklch(from #e6dbc9 calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #232426)); } .grid td.bad[style] { background: color-mix(in oklab, var(--bad) var(--k), light-dark(oklch(from #e6dbc9 calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #232426)); }
 .grid .seat-cell { background: color-mix(in oklab, var(--pc) 26%, light-dark(oklch(from #e6dbc9 calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #232426)); } .grid .won { background: color-mix(in oklab, var(--pc) 62%, light-dark(oklch(from #e6dbc9 calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #232426)); color: #fff; font-weight: 700; }
 .grid .seat-name { background: color-mix(in oklab, var(--pc) 32%, light-dark(oklch(from #e6dbc9 calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #232426)); color: light-dark(#181309, #fff); }
@@ -140,9 +139,8 @@ summary.line:hover, details[open] > .line { background: light-dark(oklch(from #e
 /* ---- P1-P4 in the fight's table; in the results only right and wrong have a colour ---- */
 .protocol .name::before, .mini .seat-name::before { display: none; }
 .seat-no { display: inline-block; font-style: normal; font-weight: 600; font-size: 12px; line-height: 1; padding: 4px 6px; border-radius: 4px; margin-right: 9px; background: var(--pc); color: var(--pt); }
-.legend { margin: -8px 0 12px; } .legend i { display: inline-block; width: 11px; height: 11px; margin: 0 7px 0 0; } .legend .bad, .legend b { margin-left: 18px; } .legend i.good { background: var(--good); } .legend i.bad { background: var(--bad); }
-.legend b, .grid .won { color: light-dark(#181309, #fff); font-weight: 700; background: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; } .legend b { margin-right: 7px; }
-.grid .seat-cell:not(.won) { background: none; color: light-dark(#484237, #b9b7b0); } .grid .seat-name small { color: var(--muted); font-size: 12px; margin-right: 3px; }
+.grid .won { color: light-dark(#000, #fff); font-weight: 400; background: none; }
+.grid .seat-cell:not(.won) { background: none; color: var(--muted); font-weight: 400; } .grid .seat-name small { color: var(--muted); font-size: 12px; margin-right: 3px; }
 .grid :is(td, i).good.some { background: color-mix(in oklab, var(--good) 42%, light-dark(oklch(from #e6dbc9 calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #232426)); color: #fff; } .grid :is(td, i).bad.some { background: color-mix(in oklab, var(--bad) 36%, light-dark(oklch(from #e6dbc9 calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #232426)); color: #fff; }
 .by { display: block; }
 
@@ -155,7 +153,7 @@ summary.line:hover, details[open] > .line { background: light-dark(oklch(from #e
 .grid td.gap { padding: 0 4px; } .grid:not(.one) th, .grid:not(.one) td:not(.gap) { padding-inline: 4px; } .grid:not(.one) tr > th:first-child { padding-inline: 10px; }
 /* The player's number on the card of whoever is answering */
 .floor.p .who { padding-left: 14px; } .who-no { font-style: normal; font-weight: 700; padding-right: 14px; margin-right: 16px; border-right: 2px solid color-mix(in srgb, var(--pt) 45%, transparent); }
-.one { max-width: none; min-width: 900px; } .one .c-name { width: 170px; } .one .c-sum { width: 64px; } .one .c-gap { width: 14px; } .grid thead th { font-size: 12px; }
+.grid thead th { font-size: 12px; }
 
 /* ---- The row of answers never changes; START lives in the bar. Colour = what a button does, frame = where the keyboard is. ---- */
 .answers button, .answers .chosen, body:has(.c:focus, button:focus-visible) .answers .chosen { background: linear-gradient(color-mix(in oklab, var(--tone) 74%, light-dark(oklch(from #d9cebc calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #303236)), color-mix(in oklab, var(--tone) 62%, light-dark(oklch(from #ded3c1 calc(l + var(--tone-l, 0)) calc(c * var(--tone-c, 1)) calc(h + var(--tone-h, 0))), #2b2d30))); color: light-dark(#1d170d, #f3f1ea);

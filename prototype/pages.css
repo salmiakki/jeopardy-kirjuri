@@ -24,6 +24,7 @@
 .history h3 { margin-bottom: 6px !important; }
 .sets { margin-top: 24px; } .sets summary { cursor: pointer; color: var(--muted); } .sets ul, #people-list { list-style: none; margin: 8px 0 0; padding: 0; } .sets li { display: flex; align-items: center; gap: 14px; padding: 6px 0; border-top: 1px solid var(--line); } .sets li span { flex: 1; } .sets li small { color: var(--muted); } .sets button { padding: 5px 12px; font-size: 14px; }
 #people-list { max-height: 50vh; overflow-y: auto; } #people-list li { display: flex; gap: 8px; padding: 4px 2px; } #people-list input { flex: 1; min-width: 0; }
+.by { margin: 28px 0 12px !important; }
 
 @media (max-width: 1140px) { .setup { grid-template-columns: minmax(0, 1fr); gap: 22px; } .setup > :last-child { order: -1; } .pages button { padding-inline: 8px; font-size: 14px; }
   .pages.beside-doubt { display: none; } .people ul { columns: 2; column-gap: 24px; } .people li { break-inside: avoid; } }
@@ -31,6 +32,7 @@
 
 .scheme { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-bottom: 14px; }
 .people li b { font-weight: 500; white-space: nowrap; min-width: 4.2em; text-align: right; }
+.fights section { margin-bottom: 30px; } #page .fights h4 { color: var(--text); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0 0 10px; font-size: 17px; font-weight: 600; } #page .fights .grid { margin-bottom: 0; }
 .links-of { display: flex; gap: 18px; min-height: 22px; margin: 0; } #dlg-people { width: min(560px, 92vw); }
 /* One weight for all: a bolder pressed button would push the others. */
 
@@ -73,3 +75,16 @@
 @container (min-width: 950px) { #page .history table { font-size: 14px; } }
 @container (max-width: 899px) { #page .played :is(th, td):not(:first-child, :last-child) { padding-right: 4px; } #page .history table { font-size: 14px; } }
 @container (max-width: 800px) { #page .history table { font-size: 13px; } }
+/* The names stay at the left edge when the table is scrolled. The shadow is there only while something is under them. */
+#page .grid { border-collapse: separate; border-spacing: 0; } #page .grid :is(th, td):not(.gap) { border-width: 0 1px 1px 0; } #page .grid thead tr:first-child > :not(.gap) { border-top-width: 1px; } #page .grid :is(tr > :first-child, .gap + *) { border-left-width: 1px; }
+#page .grid tr > :first-child { position: sticky; left: 0; z-index: 1; }
+#page .grid td.gap { border-width: 0; }
+@supports (animation-timeline: scroll()) { #page .grid tr > :first-child::after { content: ''; position: absolute; inset: 0 auto -1px calc(100% + 1px); width: 9px; background: linear-gradient(90deg, rgb(0 0 0 / .32), transparent); pointer-events: none; opacity: 0; animation: over linear both; animation-timeline: scroll(nearest inline); animation-range: 0 12px; } @keyframes over { to { opacity: 1; } } }
+#page .grid .both { padding: 2px 0; line-height: 1.2; } .grid .both span { display: flex; } .grid .both i { flex: 1; font-style: normal; font-size: 14px; }
+#page .grid .total { font-size: 14px; }
+#page .grid { table-layout: fixed; min-width: 0; } #page .grid :is(th, td) { box-sizing: border-box; padding-inline: 2px; } #page .grid tbody :is(th, td) { height: 28px; padding-block: 0; } #page .grid tr > :first-child { padding-inline: 10px 6px; } #page .grid td.gap { padding: 0; }
+.grid tbody th div { display: flex; align-items: baseline; } .grid tbody th span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#page .grid thead th { height: 42px; padding-block: 0; white-space: nowrap; }
+/* The tables of the results may be as wide as the window. From the left edge, so nothing moves when they get wider or narrower. */
+main[data-view=results] { max-width: none; }
+#page .grid :is(td.good, td.bad) { padding-inline: 0; }
