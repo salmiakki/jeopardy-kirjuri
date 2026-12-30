@@ -1,0 +1,39 @@
+/* A question with its answer. */
+.reply { scrollbar-color: #55585e transparent; }
+.short { display: none; } .pane .reply .short { display: inline; } .pane .reply .long { display: none; }
+/* The answer comes right after the question, wherever that ends. When there is no room, the comment is cut first, then the question; the answer is always seen. */
+.pane .stack { --col: calc(var(--size) * 3.8); display: flex; flex-direction: column; gap: 16px; }
+.pane .stack .big { flex: 0 1 auto; min-height: calc(var(--size) * 2.1); /* a question of one line is lower than its value */ } .pane .stack .reply { flex: 0 1000 auto; min-height: calc(var(--size) * 4); }
+.pane .stack .big { position: relative; padding-left: var(--col); } .pane .stack .big .v { position: absolute; left: 0; top: 0; color: var(--text); font-size: calc(var(--size) * 1.9); line-height: 1.05; font-variant-numeric: tabular-nums; }
+.pane .stack .reply { padding: .55em 0 0; border-radius: 0; border-top: 1px solid #484b51; background: none; }
+.pane .reply p { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); align-items: baseline; }
+.pane .reply .l { color: var(--muted); } .pane .reply .ans b { font-size: 1.2em; line-height: 1.35; }
+.pane .reply :is(.also, .com) { margin-top: .3em; }
+/* The answer before it is needed: the same letters in the same places, only quiet. Pointing at it lights it up too. */
+.reply, .reply *, .q.cur .ans, .q.cur .ans b, .q.cur .more { transition: color .15s, background-color .15s; }
+/* Only the answer itself lights up, the rest is always quiet. */
+.text:not(.lit) .reply:not(:hover) :is(.ans, .ans b), .text:not(.lit) .q.cur:not(:hover) :is(.ans, .ans b) { color: #8f8e89; }
+.text .reply :is(.also, .also *, .com, .com *), .text .q.cur .more { color: var(--muted); }
+.pane .text .reply .l, .pane .text:not(.lit) .reply:not(:hover) p .l { color: #7d7c78; }
+/* Three sizes in all: the value, the question with its answer, and one small size for everything else. */
+body { --small: calc(var(--size) * .89); }
+.pane .text :is(.reply .l, .reply .more, .form, .host, .about, .prev > p, .q .more) { font-size: var(--small); line-height: 1.4; }
+#text .reply .l, #text .reply .l * { color: #7d7c78; }
+/* What has to be named: under the question, above the line, never hidden */
+.text .form { margin-top: .3em; color: var(--muted); } .text .form .l { color: #7d7c78; }
+.stack .big .form { position: relative; } .stack .big .form .l { position: absolute; left: calc(var(--col) * -1); } .stack .big .form .long { display: none; }
+/* The space after a label is a real one: it is selected and copied with the text */
+.pane .stack .l { white-space: pre; }
+/* In the list of the theme: the same cards one under another. The current one differs in colour only. */
+.pane .q { display: block; padding: .6em .7em .7em; margin-bottom: .5em; }
+.pane .q .stack { gap: 12px; } .pane .q .stack :is(.big, .reply) { flex: none; min-height: 0; overflow: visible; } .pane .q .stack .big { min-height: calc(var(--size) * 2.1); }
+.pane .q .reply .ans { margin-top: 0; } .pane .q .stack .host { margin: 0; }
+.pane .q:not(.cur) :is(.big .v, .big, .reply .ans b) { color: var(--muted); } .pane .q:not(.cur) .stack .reply { border-color: #36383c; }
+/* The light goes over from one card to the next */
+#text .q, #text .q .big, #text .q .big .v { transition: background-color .3s, color .3s; }
+@media (prefers-reduced-motion: reduce) { #text .q, #text .q .big, #text .q .big .v { transition: none; } }
+.pane .reply .by { margin-top: .3em; } .text .reply :is(.by, .by *) { color: var(--muted); }
+/* The form and what else is accepted are as large as the answer; only the answer is bold. Their labels stay small. */
+.pane .stack .big .form { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); align-items: baseline; margin-left: calc(var(--col) * -1); }
+.pane .stack .big .form .l { position: static; }
+.pane .text .stack :is(.form, .also) > :not(.l) { font-size: calc(var(--size) * 1.2); line-height: 1.35; }

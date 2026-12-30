@@ -1,13 +1,145 @@
 'use strict';
-// The themes are on the left, the fight on the right. The fight is the page of the prototype itself, in a frame.
-const $ = (s) => document.querySelector(s), frame = $('#fight');
+// The text on the left follows the fight on the right. The fight is the page of the prototype itself, in a frame.
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+let PACK = { name: '', themes: [] };  // pack-parse.mjs says what is in one
+const $ = (s) => document.querySelector(s), frame = $('#fight'), text = $('#text'), VALUES = [10, 20, 30, 40, 50];
+const inApp = (code) => frame.contentWindow.eval(code);
+let sizePx = 18, q = 0, drawn = '';
+// Which theme of the pack is played as which theme of the fight.
+const played = [];
+const themeOf = (n) => played[Math.floor(n / 5)] ?? null;
 
+const placeIn = (t) => t + 1;  // its number in the file
+
+// An answer or a form is not a sentence: no full stop at its end, unless it belongs to the word: «С.С.С.Р.», «и т. д.», «XX в.», «Агент К.».
+const SHORT = new RegExp([
+  String.raw`(?:^|[\s«"“(\[])(?:(?:\p{L}{1,3}\.)+\p{L}{1,3}|(?:\p{L}\.\s?)+\p{L})$`,  // С.С.С.Р., т. д., н. э.
+  String.raw`(?:\d|[IVXLC])\s*(?:г|гг|в|вв|р|руб|коп|ч|мин|сек|тыс|стр|см|кг)$`,  // after a number
+  String.raw`(?:^|\s)(?:др|пр|проч|св|обл|Inc|Ltd|Co|Corp|Jr|Sr|Mr|Mrs|Dr|St|etc|мл|ст)$`,
+  String.raw`\p{Lu}[\p{L}\u0301]+\s(?![IVXАЕЁИОУЫЭЮЯ])\p{Lu}$`,  // a name and an initial, but not «Карл V»
+].join('|'), 'u');
+const bare = (s) => { const t = String(s ?? '').trim(); const cut = t.replace(/(?<!\.)\.{1,2}$/, '').trimEnd(); return SHORT.test(cut) ? t : cut; };  // two are a slip, three are meant
+const fields = (x) => x.slice(0, 7).map((s, i) => esc([1, 2, 5, 6].includes(i) ? bare(s) : s));
+const dot = (s) => (/[.!?»]$/.test(s) && !/»$/.test(s) ? s : `${s}.`);
+// The form is what the players have to name: a part of the question, so it stands with it.
+const parts = (x) => { const [ask, answer, also, comment, host, form, reject] = fields(x), pic = x[8], author = esc(x[9]); return { ask, form: (pic ? '<p class="host pic">В вопросе картинка, она в файле.</p>' : '') + (form ? `<p class="form"><span class="l">Форма: </span><span>${form}</span></p>` : ''), host: host ? `<p class="host">Ведущему: ${dot(host)}</p>` : '',
+  ans: `<p class="ans"><span class="l">Ответ: </span><b>${answer}</b></p>`, more: `${also ? `<p class="more also"><span class="l">Зачёт: </span><span>${also}</span></p>` : ''}${reject ? `<p class="more also"><span class="l"><span class="long">Незачёт:</span><span class="short">Незач.:</span> </span><span>${reject}</span></p>` : ''}${comment ? `<p class="more com"><span class="l"><span class="long">Комментарий:</span><span class="short">Комм.:</span> </span><span>${dot(comment)}</span></p>` : ''}${author ? `<p class="more by"><span class="l">Автор: </span><span>${dot(author)}</span></p>` : ''}` }; };
+const articleHtml = (t, i) => `<article class="q" data-t="${t}" data-i="${i}">${oneHtml(t, i)}</article>`;
+const themeHtml = (t) => PACK.themes[t][1].map((_, i) => articleHtml(t, i)).join('');
+function oneHtml(t, i) {
+  const p = parts(PACK.themes[t][1][i]);
+  return `<div class="stack"><div class="big"><span class="v">${VALUES[i]}</span>${i === 0 && PACK.themes[t][2] ? `<p class="about">${esc(PACK.themes[t][2])}</p>` : ''}${p.host}<p>${p.ask}</p>${p.form}</div><div class="reply">${p.ans}${p.more}</div></div>`;
+}
+
+function show() {
+  const t = themeOf(q), i = q % 5;
+  const empty = !PACK.themes.length;
+  document.body.className = empty ? 'empty' : '';
+  document.body.style.setProperty('--size', `${sizePx}px`);
+  const here = Math.floor(q / 5);
+  $('#tabs').innerHTML = played.map((n, at) => `<button data-theme="${at}" title="${esc(PACK.themes[n][0])}${placeIn(n) === at + 1 ? '' : `, в файле ${placeIn(n)}-я`}" class="${at < here ? 'past' : ''}" aria-current="${at === here}"><b>${at + 1}.</b><span>${esc(brief(PACK.themes[n][0]))}</span></button>`).join('');
+  $('#name').textContent = $('#name').title = PACK.name;
+  // The place in the fight and the place in the file differ when a theme was swapped or added.
+  const known = t !== null && PACK.themes[t];
+  $('#title').innerHTML = known ? titleHtml(PACK.themes[t][0], Math.floor(q / 5) + 1, placeIn(t)) : '';
+  $('#tabs').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (!PACK.themes.length) { text.innerHTML = '<h2>Тем пока нет</h2>'; drawn = 'none'; return; }
+  if (t === null || !PACK.themes[t]) { text.innerHTML = '<h2>Вопросы закончились</h2>'; drawn = ''; return; }
+  const want = `theme${t}`, fresh = want !== drawn;
+  const from = text.querySelector('.q.cur'), start = from?.getBoundingClientRect().top;  // where it is seen now, also in the middle of a move
+  moves.splice(0).forEach((x) => x.cancel());
+  if (fresh) {
+    text.innerHTML = themeHtml(t);
+    drawn = want;
+  }
+  const before = text.querySelector('.q.cur'), now = text.querySelector(`.q[data-t="${t}"][data-i="${i}"]`);
+  if (!now) { if (fresh) text.scrollTop = 0; return; }
+  before?.classList.remove('cur');
+  now.classList.add('cur');
+  if (fresh) text.scrollTop = 0;
+  // Another theme starts at the top; within a theme the text moves only if the question is not fully seen.
+  const box = text.getBoundingClientRect(), r = now.getBoundingClientRect();
+  // The question before stays in sight too: all of it, or at least its answer, if there is room for that.
+  const last = now.previousElementSibling?.closest('.q');
+  const room = box.height - 20, tops = [last, last?.querySelector('.ans')].filter(Boolean).map((x) => x.getBoundingClientRect().top);
+  const top = tops.find((y) => r.bottom - y <= room) ?? r.top;
+  if (r.bottom > box.bottom - 8 || top < box.top) text.scrollTop += top - box.top - 12;
+  if (from) slide(from.dataset, start, now);
+}
+
+// Another question: the text is already in its new place and is only drawn moving there, so scrolling by hand is never fought with.
+const MOVE_MS = 300, moves = [], still = matchMedia('(prefers-reduced-motion: reduce)');
+function slide({ t, i }, start, now) {
+  const same = text.querySelector(`.q[data-t="${t}"][data-i="${i}"]`);
+  if (still.matches || same === now) return;
+  const by = same ? start - same.getBoundingClientRect().top : 0;
+  const steps = same ? [{ transform: `translateY(${by}px)` }, { transform: 'none' }] : [{ opacity: 0 }, { opacity: 1 }];
+  if (same && Math.abs(by) < 1) return;
+  for (const x of text.children) moves.push(x.animate(steps, { duration: MOVE_MS, easing: 'cubic-bezier(.3, 0, .2, 1)' }));
+}
+
+// The fight shows the names of its themes. Added themes are the next ones of the pack that are not in the fight yet.
+let sent = '';
+const brief = (s) => s.replace(/\s*Автор:.*$/, '').replace(/\s*\([^()]*\)\s*$/, '').replace(/([^.\s]{2,})\.$/, '$1') || s;
+const plain = (s) => s.replace(/\u0301/g, '');
+// The emulator makes the questions up; the same ones are shown here.
+let madeUp = null, madeUpThemes = 0;
+function takeMadeUp() {
+  const now = inApp("typeof emulated === 'function' ? emulated() : null");
+  if (now === madeUp && (now?.length ?? 0) === madeUpThemes) return;
+  if (now !== madeUp) played.length = 0;
+  madeUp = now; madeUpThemes = now?.length ?? 0;
+  const next = { name: now ? 'Вопросы эмулятора' : '', themes: (now || []).map((t) => [t.title, t.questions.map((x) => [x.text, x.answer, '', '', '']), '']) };
+  PACK = next; drawn = '';
+}
+function share_() {
+  const n = inApp('F().themes');
+  if (played.length > n) played.length = n;
+  while (played.length < n) { const next = PACK.themes.findIndex((_, i) => !played.includes(i)); if (next < 0) break; played.push(next); }
+  // Stress marks are for the one who reads aloud: on the left only.
+  const names = JSON.stringify(played.map((t) => PACK.themes[t] && { short: plain(brief(PACK.themes[t][0])), full: plain(PACK.themes[t][0]) }));
+  if (names === sent) return;
+  sent = names;
+  frame.contentWindow.THEMES = JSON.parse(names);
+  inApp('render()');
+  drawn = '';
+}
+const goTo = (n) => { inApp(`ACTIONS.goto({ q: ${n} }); render()`); follow(); };
+// The question the fight shows: when the time is up, it stays a little longer than F().q does.
+const SHOWN = "zeroOn(F()) || typeof firstHalf === 'function' && firstHalf(F()) ? zero.q : F().q";
+function follow() {
+  let n;
+  try { n = inApp(SHOWN); takeMadeUp(); share_(); } catch { return; }  // still loading
+  if (n !== q) {
+    q = n;
+    show();
+  }
+  if (!drawn) show();
+  light();
+}
+// The answer is quiet while the question is read and lights up when it is needed: somebody has pressed, or the time is up and the fight has stayed on this question.
+function light() {
+  const out = inApp(`zeroOn(F()) || (${SHOWN}) !== F().q || app.base.state === 'timeout' && F().log.at(-1)?.type === 'timeout' && F().log.at(-1).stay`);
+  text.classList.toggle('lit', Boolean(out || inApp('target(F())')?.q === inApp('F().q')));
+}
+setInterval(follow, 60);
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button, .q');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.size) { sizePx = Math.min(30, Math.max(14, sizePx + 2 * d.size)); show(); }
+  else if (d.theme) { drawn = ''; goTo(+d.theme * 5); }
+  else if (d.i && !String(getSelection())) { const at = played.indexOf(+d.t); if (at >= 0) goTo(at * 5 + +d.i); }
+  if (b.tagName === 'BUTTON') b.blur();
+});
 // The hotkeys of the fight work wherever the last click was.
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const W = frame.contentWindow, copy = new W.KeyboardEvent('keydown', { code: e.code, key: e.key, shiftKey: e.shiftKey, repeat: e.repeat, bubbles: true, cancelable: true });
   W.document.body.dispatchEvent(copy);
   if (copy.defaultPrevented) e.preventDefault();
+  follow();
 });
 // Folded, the left part is a narrow strip with the same button in the same place.
 function fold(on, keep = true) {
@@ -15,6 +147,7 @@ function fold(on, keep = true) {
   $('#fold').ariaExpanded = !on;
   $('#fold').title = on ? 'Показать пакет' : 'Свернуть';
   if (keep) try { localStorage.setItem('kirjuri-pack-fold', on ? 'yes' : 'no'); } catch { /* until the page is closed */ }
+  if (!on) { drawn = ''; show(); }
 }
 $('#fold').addEventListener('click', () => fold(!$('.app').classList.contains('folded')));
 // The border between the text and the fight: a share of the window, kept on this computer.
@@ -33,5 +166,6 @@ for (const end of ['pointerup', 'pointercancel']) grip.addEventListener(end, () 
 grip.addEventListener('dblclick', () => { setShare(LEFT); keepShare(); });
 addEventListener('resize', () => { setShare(share); });
 setShare(share);
+frame.addEventListener('load', () => { drawn = ''; sent = ''; follow(); });
 
 try { if (localStorage.getItem('kirjuri-pack-fold') === 'yes') fold(true, false); } catch { /* open */ }
