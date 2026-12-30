@@ -820,7 +820,7 @@ function sync(el, to) {
     if (!a) return el.append(b);
     if (a.nodeName !== b.nodeName) return a.replaceWith(b);
     if (b.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
-    for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+    for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !name.startsWith('data-was')) a.removeAttribute(name);
     for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
     sync(a, b);
   });
@@ -897,11 +897,97 @@ function renderFight() {
   part('#floor', floorHtml(f));
   part('#seats', seatsHtml(f));
   part('#board', boardHtml(f));
+  roll(f);
+  turn(f);
   part('#stats', statsHtml(f));
   part('#log', logHtml(f));
   showClock();
 }
-function showClock() { if (!SIM && app.base.state !== 'running') return; const c = $('#clock'); if (c) c.textContent = Math.ceil(app.base.left / 1000); }
+// Another question: its value slides over, the next one comes from the right. In a wide window there are all five instead, and the mark moves (.tape).
+const turned = { f: null, q: null, light: null };
+function turn(f) {
+  const el = $('.floor .where'), q = el ? +el.dataset.shown : null, { f: before, q: was } = turned;
+  if (q === null) return;  // not on the screen now
+  Object.assign(turned, { f, q });
+  if (before === f && was === q) return;
+  delete el.querySelector('.num i').dataset.was;
+  delete $('.theme .num i').dataset.was;
+  turned.light?.cancel();
+  if (before !== f) return;
+  slide(el, was, q);
+  // The arrow of that direction lights up for a moment, whoever has changed the question.
+  const lit = { boxShadow: '0 0 0 3px #f0f3ea', filter: 'brightness(1.45)' };
+  turned.light = el.querySelector(`[data-by="${q > was ? 1 : -1}"]`).animate([lit, { ...lit, offset: 0.5 }, {}], { id: 'turn', duration: 900, easing: 'ease-out' });
+}
+// Another theme: all five values leave to the left and the same five come from the right; back, the other way round.
+// The leaving row is a copy above the page, so drawing the page again does not disturb it.
+function newRow(tape, at, ahead) {
+  $('#old-row')?.remove();
+  tape.getAnimations({ subtree: true }).forEach((x) => (x.id === 'row' ? x.cancel() : x.finish()));  // the mark does not run along the new row
+  if (still.matches || !tape.offsetWidth) return;
+  const r = tape.getBoundingClientRect(), old = document.createElement('div'), copy = tape.cloneNode(true);
+  copy.style.setProperty('--at', at);
+  copy.querySelectorAll('u').forEach((u, i) => { u.className = i === at ? 'now' : ''; u.removeAttribute('data-act'); });
+  Object.assign(old, { id: 'old-row', className: 'where' });
+  old.setAttribute('aria-hidden', 'true');
+  old.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px`;
+  old.append(copy);
+  document.body.append(old);
+  const side = (n) => ({ transform: `translateX(${n}%)`, clipPath: `inset(0 ${Math.max(0, n)}% 0 ${Math.max(0, -n)}%)` });  // only what is inside the strip is seen
+  const how = { id: 'row', duration: 450, easing: 'cubic-bezier(.3,.7,.2,1)' }, to = ahead ? 100 : -100;
+  tape.animate([side(to), side(0)], how);
+  copy.animate([side(0), side(-to)], { ...how, fill: 'forwards' }).onfinish = () => old.remove();
+}
+// Shows the way from one value to another.
+function slide(el, was, q) {
+  if (still.matches) return;
+  const num = el.querySelector('.num i'), theme = $('.theme .num i'), tape = el.querySelector('.tape');
+  if (was % 5 !== q % 5 && num.offsetWidth) {
+    num.toggleAttribute('data-was-ahead', q < was);  // back: the old one leaves to the right
+    rollFrom(num, VALUES[was % 5]);
+  }
+  if (themeName(was) !== themeName(q)) {
+    theme.toggleAttribute('data-was-ahead', q < was);
+    rollFrom(theme, themeName(was));
+    newRow(tape, was % 5, q > was);
+  }
+}
+// A changed score rolls over like a counter: the old number goes up, the new one comes from below.
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+function rollFrom(el, was) {
+  delete el.dataset.was;
+  void el.offsetWidth;  // begins again if it is still rolling
+  el.dataset.was = was;
+  el.onanimationend = () => { delete el.dataset.was; };
+}
+const rolled = { f: null, seen: {} };
+function roll(f) {
+  if (rolled.f !== f) {
+    Object.assign(rolled, { f, seen: {} });
+    for (const b of document.querySelectorAll('[data-was]')) delete b.dataset.was;
+  }
+  for (const id of ['#seats', '#board']) {
+    const all = [...document.querySelectorAll(`${id} .s b`)], was = rolled.seen[id];
+    rolled.seen[id] = all.map((b) => b.textContent);
+    if (still.matches || was?.length !== all.length) continue;
+    all.forEach((b, i) => {
+      if (b.textContent === was[i]) return;
+      rollFrom(b, was[i]);
+    });
+  }
+}
+let ticked = null;  // the second shown last
+function showClock() {
+  const el = app.base.state === 'running' ? $('#clock') : null;
+  if (!el) return void (ticked = null);
+  const n = String(Math.max(1, Math.ceil(app.base.left / 1000)));
+  if (el.textContent === n) return;
+  if (!el.firstElementChild) el.innerHTML = '<i class="num"><i></i></i>';
+  const digit = el.querySelector('.num i');
+  digit.textContent = n;
+  if (ticked !== null && ticked !== n && !still.matches) rollFrom(digit, ticked);
+  ticked = n;
+}
 
 // ---- The form: a new fight, or the names and number of this one ----
 function setupHtml() {
