@@ -5,15 +5,18 @@
 <body>
 <div class="app">
   <section class="pane" id="pane" aria-label="Темы">
-    <header><button id="fold" aria-expanded="true" title="Свернуть"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button><div class="file"><span id="name"></span></div>
+    <header><button id="fold" aria-expanded="true" title="Свернуть"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button><div class="file"><button id="open" title="Открыть другой файл" aria-label="Открыть другой файл"><svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 13V3.5h4.3l1.6 2h7.1V13z"/></svg></button><span id="name"></span><button id="close" title="Убрать файл" aria-label="Убрать файл">×</button><input type="file" id="file" accept=".pdf,.docx" hidden></div>
       <div class="tools"><span class="sizes"><button data-size="-1" title="Текст мельче" aria-label="Текст мельче">А−</button><button data-size="1" title="Текст крупнее" aria-label="Текст крупнее">А+</button></span></div>
       <div class="tabs" id="tabs" role="group" aria-label="Темы боя"></div>
       <div class="now"><h2 id="title"></h2></div></header>
+    <div class="invite" id="invite"><div><b class="calm">Перетащите сюда пакет</b><b class="hot">Отпустите, чтобы открыть</b><span>PDF или DOCX. Файл останется на этом компьютере</span><button data-open>Выбрать файл…</button></div></div>
     <div class="text" id="text"></div>
+    <div class="original" id="original" hidden></div>
   </section>
   <div class="grip" id="grip" role="separator" aria-orientation="vertical" aria-label="Граница между текстом и боем" title="Потяните, чтобы изменить ширину. Двойной щелчок — как было"></div>
   <iframe id="fight" title="Бой"></iframe>
   <script>document.getElementById('fight').src = `../prototype/${location.search}`;</script>
 </div>
-<script src="title.js"></script><script src="pane.js"></script>
+<script src="vendor/jszip.min.js"></script><script src="vendor/docx-preview.min.js"></script>
+<script src="title.js"></script><script src="pane.js"></script><script type="module" src="open.mjs"></script>
 </body></html>

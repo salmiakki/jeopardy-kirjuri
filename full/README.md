@@ -2,7 +2,8 @@
 
 The page for a host who reads from the same laptop: the themes of the pack on the left, the fight (`../prototype/`) on the right, in a frame.
 
-- **Questions:** with `?sim` those the emulator is reading.
+- **Pack:** PDF or DOCX, chosen or dropped anywhere in the window. It stays in this browser (IndexedDB) and is sent nowhere.
+- **Without a file:** with `?sim` the questions the emulator is reading, otherwise an invitation to open a file.
 
 ## What it uses of the fight
 
@@ -14,4 +15,4 @@ The page for a host who reads from the same laptop: the themes of the pack on th
 
 ## Checks
 
-`tests/pack.test.mjs` runs in Node on a made-up pack, `tests/page.js` in the page, next to the real fight.
+`tests/pack.test.mjs` runs in Node, `tests/page.js` in the page, next to the real fight. Both use a made-up pack.

@@ -5,15 +5,31 @@
   addEventListener('error', (e) => bad.push(e.message)); addEventListener('unhandledrejection', (e) => bad.push(String(e.reason)));
   const sim = /[?&]sim\b/.test(location.search), fight = () => frame.contentWindow, app_ = (code) => fight().eval(code);
   try {
-    await until(() => { try { return app_('Boolean(F() && app.base)'); } catch { return false; } }, 'the fight and the left side');
+    await until(() => { try { return app_('Boolean(F() && app.base)') && globalThis.openPack; } catch { return false; } }, 'the fight and the left side');
     document.head.insertAdjacentHTML('beforeend', '<style>* { transition: none !important; }</style>');  // headless Chrome with virtual time does not move them
     await wait(300);
+    const { LINES } = await import('./made-up-pack.mjs');
     if (sim) {
       await until(() => PACK.themes.length, 'the questions of the emulator');
       const x = app_('emulated()');
       same('themes as in the emulator', PACK.themes.map((t) => t[0]), [...x].map((t) => t.title));
       same('the question on the left', text.querySelector('.q.cur .big p').textContent, x[0].questions[0].text);
-    } else same('without the emulator: no themes', document.body.classList.contains('empty'), true);
+    } else same('without a file: the invitation', document.body.classList.contains('empty'), true);
+    // A document is made here, so no file is needed.
+    const zip = new JSZip(), xml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    zip.file('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+    zip.file('_rels/.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+    zip.file('word/document.xml', `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${LINES.map((s) => `<w:p><w:r><w:t xml:space="preserve">${xml(s)}</w:t></w:r></w:p>`).join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000"/></w:sectPr></w:body></w:document>`);
+    const data = await zip.generateAsync({ type: 'uint8array' });
+    await openPack('made-up.docx', data, false);
+    goTo(0); follow(); await wait(200);
+    same('themes of the file', PACK.themes.map((t) => t[0]), ['Кухонная. (Туве Чайникова)', 'Погодная. (Снусмумрик)']);
+    const card = () => text.querySelector('.q.cur') || text;
+    same('no full stop, stress mark kept', card().querySelector('.ans b').textContent, 'ча\u0301йник');
+    same('the name in the fight', fight().THEMES[0].short, 'Кухонная');
+    goTo(4); await wait(100); same('an abbreviation keeps its full stop', card().querySelector('.ans b').textContent, 'духовка и т. д.');
+    document.querySelector('#close').click(); await wait(300);
+    same('the file is closed', sim ? PACK.themes.length > 0 && !original : document.body.classList.contains('empty'), true);
   } catch (e) { bad.push(e.message); }
   const el = document.createElement('pre'); el.id = 'result'; el.textContent = `RESULT full${sim ? ' sim' : ''} ${bad.length ? 'FAILED' : 'ok'} | ${bad.join('; ')}`; document.body.append(el);
 })();

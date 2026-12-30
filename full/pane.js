@@ -1,7 +1,8 @@
 'use strict';
 // The text on the left follows the fight on the right. The fight is the page of the prototype itself, in a frame.
+let original = null;  // the opened file, if there is one: { name }
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-let PACK = { name: '', themes: [] };  // pack-parse.mjs says what is in one
+let PACK = { name: '', themes: [] };  // the opened one; pack-parse.mjs says what is in it
 const $ = (s) => document.querySelector(s), frame = $('#fight'), text = $('#text'), VALUES = [10, 20, 30, 40, 50];
 const inApp = (code) => frame.contentWindow.eval(code);
 let sizePx = 18, q = 0, drawn = '';
@@ -33,8 +34,9 @@ function oneHtml(t, i) {
 
 function show() {
   const t = themeOf(q), i = q % 5;
-  const empty = !PACK.themes.length;
-  document.body.className = empty ? 'empty' : '';
+  const empty = !original && !PACK.themes.length;
+  $('#close').hidden = !original;
+  document.body.className = `${empty ? 'empty' : ''}${document.body.classList.contains('dropping') ? ' dropping' : ''}`;
   document.body.style.setProperty('--size', `${sizePx}px`);
   const here = Math.floor(q / 5);
   $('#tabs').innerHTML = played.map((n, at) => `<button data-theme="${at}" title="${esc(PACK.themes[n][0])}${placeIn(n) === at + 1 ? '' : `, в файле ${placeIn(n)}-я`}" class="${at < here ? 'past' : ''}" aria-current="${at === here}"><b>${at + 1}.</b><span>${esc(brief(PACK.themes[n][0]))}</span></button>`).join('');
@@ -43,7 +45,7 @@ function show() {
   const known = t !== null && PACK.themes[t];
   $('#title').innerHTML = known ? titleHtml(PACK.themes[t][0], Math.floor(q / 5) + 1, placeIn(t)) : '';
   $('#tabs').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  if (!PACK.themes.length) { text.innerHTML = '<h2>Тем пока нет</h2>'; drawn = 'none'; return; }
+  if (!PACK.themes.length) { text.innerHTML = '<h2>Темы не нашлись</h2>'; drawn = 'none'; return; }
   if (t === null || !PACK.themes[t]) { text.innerHTML = '<h2>Вопросы закончились</h2>'; drawn = ''; return; }
   const want = `theme${t}`, fresh = want !== drawn;
   const from = text.querySelector('.q.cur'), start = from?.getBoundingClientRect().top;  // where it is seen now, also in the middle of a move
@@ -82,9 +84,10 @@ function slide({ t, i }, start, now) {
 let sent = '';
 const brief = (s) => s.replace(/\s*Автор:.*$/, '').replace(/\s*\([^()]*\)\s*$/, '').replace(/([^.\s]{2,})\.$/, '$1') || s;
 const plain = (s) => s.replace(/\u0301/g, '');
-// The emulator makes the questions up; the same ones are shown here.
+// Without a file the emulator makes the questions up; the same ones are shown here.
 let madeUp = null, madeUpThemes = 0;
 function takeMadeUp() {
+  if (original) { madeUp = null; return; }
   const now = inApp("typeof emulated === 'function' ? emulated() : null");
   if (now === madeUp && (now?.length ?? 0) === madeUpThemes) return;
   if (now !== madeUp) played.length = 0;
