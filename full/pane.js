@@ -12,7 +12,8 @@ const opened = new Set(), begun = new Set(), homes = new Map();  // questions of
 let packOf = null;
 const themeOf = (n) => played[Math.floor(n / 5)] ?? null;
 
-const placeIn = (t) => t + 1;  // its number in the file
+// The file a theme is from, and its number there.
+const fileOf = (t) => PACK.files?.findLast((f) => t >= f.from) ?? { name: PACK.name, from: 0 }, placeIn = (t) => t - fileOf(t).from + 1;
 
 // An answer or a form is not a sentence: no full stop at its end, unless it belongs to the word: «С.С.С.Р.», «и т. д.», «XX в.», «Агент К.».
 const SHORT = new RegExp([
@@ -50,8 +51,8 @@ function drawList() {
   const el = $('#list'), key = PACK;
   if (listOf !== key) {
     listOf = key;
-    el.innerHTML = PACK.themes.map(([full, list], t) => { const { name, note } = titleParts(full);
-      return `<details data-list="${t}"><summary><b>${placeIn(t)}.</b><span class="t">${esc(name)}</span><span class="by">${esc(note)}</span><span class="in"></span></summary>${PACK.themes[t][2] ? `<p class="about">${esc(PACK.themes[t][2])}</p>` : ''}${[...list.map((x, i) => [VALUES[i], x]), ...(PACK.themes[t][3] || []).map(([v, x]) => [v, x, true])].map(([v, x, extra]) => { const p = parts(x);
+    el.innerHTML = PACK.themes.map(([full, list], t) => { const { name, note } = titleParts(full), file = PACK.files?.length > 1 && fileOf(t);
+      return `${file && file.from === t ? `<p class="of-file">${esc(file.name)}</p>` : ''}<details data-list="${t}"><summary><b>${placeIn(t)}.</b><span class="t">${esc(name)}</span><span class="by">${esc(note)}</span><span class="in"></span></summary>${PACK.themes[t][2] ? `<p class="about">${esc(PACK.themes[t][2])}</p>` : ''}${[...list.map((x, i) => [VALUES[i], x]), ...(PACK.themes[t][3] || []).map(([v, x]) => [v, x, true])].map(([v, x, extra]) => { const p = parts(x);
         return `<div class="row"><b>${v}</b><div>${extra ? '<p class="host">Запасной</p>' : ''}${p.host}<p>${p.ask}</p>${p.form}${p.ans}${p.more}</div></div>`; }).join('')}</details>`; }).join('');
     el.scrollTop = 0;
   }
@@ -62,7 +63,8 @@ function drawList() {
 function show() {
   const t = themeOf(q), i = q % 5;
   // The made-up pack has no file, so there is only its text.
-  const now_ = original ? mode : 'parsed', variant = chosen;
+  const lack = t === null && PACK.themes.length > 0 && q < inApp('F().themes') * 5;  // the file has run out, the fight has not
+  const now_ = original && !lack ? mode : 'parsed', variant = chosen;
   for (const b of $('#modes').children) { b.ariaPressed = b.dataset.mode === (original ? mode : 'parsed'); b.disabled = !original && b.dataset.mode !== 'parsed'; }
   const empty = !original && !PACK.themes.length;
   $('#close').hidden = !original;
@@ -72,11 +74,13 @@ function show() {
   $('#hide').disabled = listed;
   $('#only').disabled = listed || now_ === 'source';  // no text to change there
   const here = Math.floor(q / 5);
-  $('#tabs').innerHTML = played.map((n, at) => `<button data-theme="${at}" title="${esc(PACK.themes[n][0])}${placeIn(n) === at + 1 ? '' : `, в файле ${placeIn(n)}-я`}" class="${at < here ? 'past' : ''}" aria-current="${at === here}"><b>${at + 1}.</b><span>${esc(brief(PACK.themes[n][0]))}</span></button>`).join('');
-  $('#name').textContent = $('#name').title = PACK.name;
+  $('#tabs').innerHTML = played.map((n, at) => `<button data-theme="${at}" title="${esc(PACK.themes[n][0])}${placeIn(n) === at + 1 ? '' : `, в файле ${placeIn(n)}-я`}" class="${at < here ? 'past' : ''}" aria-current="${at === here}"><b>${at + 1}.</b><span>${esc(brief(PACK.themes[n][0]))}</span></button>`).join('')
+    + (PACK.themes.length ? Array.from({ length: Math.max(0, inApp('F().themes') - played.length) }, (_, k) => `<button data-need class="need" aria-current="${played.length + k === here}" title="Тем в файле не хватило. Добавить ещё один"><b>${played.length + k + 1}.</b><span>Нужен ещё файл</span></button>`).join('') : '');
+  $('#name').textContent = PACK.files?.length ? fileOf(t ?? PACK.themes.length - 1).name : PACK.name;
+  $('#name').title = PACK.files?.length > 1 ? PACK.files.map((f) => f.name).join('\n') : $('#name').textContent;
   // The place in the fight and the place in the file differ when a theme was swapped or added.
   const known = t !== null && PACK.themes[t];
-  $('#title').innerHTML = known ? titleHtml(PACK.themes[t][0], Math.floor(q / 5) + 1, placeIn(t)) : '';
+  $('#title').innerHTML = known ? titleHtml(PACK.themes[t][0], Math.floor(q / 5) + 1, placeIn(t)) : lack ? `${here + 1}. Темы в файле кончились` : '';
   $('#tabs').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('#total').textContent = PACK.themes.length;
   $('#all').ariaPressed = listed;
@@ -88,6 +92,13 @@ function show() {
   if (now_ !== 'parsed') original.place(t, i);
   if (now_ === 'source') { drawn = 'original'; return fitWas(); }
   if (!PACK.themes.length) { text.innerHTML = '<h2>Темы не нашлись</h2><p>Читайте по исходнику.</p>'; drawn = 'none'; return; }
+  if (lack) {
+    if (drawn !== `lack${here}`) {
+      text.innerHTML = `${variant !== 'one' && was !== null ? prevHtml() : ''}<div class="lack"><div><b>Темы в файле кончились</b><span>Перетащите сюда ещё один. Сыгранное останется</span><button data-need>Выбрать файл…</button></div></div>`;
+      text.scrollTop = 0; drawn = `lack${here}`;
+    }
+    return fitWas();
+  }
   if (t === null || !PACK.themes[t]) { text.innerHTML = '<h2>Вопросы закончились</h2>'; drawn = ''; return fitWas(); }
   const want = variant === 'one' ? `one${t}.${i}` : `theme${t}`, fresh = want !== drawn;
   const from = variant === 'one' || text.hidden ? null : text.querySelector('.q.cur'), start = from?.getBoundingClientRect().top;  // where it is seen now, also in the middle of a move
@@ -228,7 +239,7 @@ function light() {
   const paper = $('#original');
   if (original && !paper.hidden) {
     const now = [q, themeOf(q), document.body.dataset.hide, opened.size, PACK.themes.length, paper.scrollHeight, paper.clientWidth, paper.firstChild?.childElementCount > 0].join();
-    if (covered !== now) { original.cover(themeOf(q), q % 5, document.body.dataset.hide, (t, i) => opened.has(`${t}.${i}`)); covered = now; }
+    if (covered !== now) { original.cover(themeOf(q), q % 5, document.body.dataset.hide); covered = now; }
   } else covered = '';
   for (const x of text.querySelectorAll('.q')) x.classList.toggle('open', opened.has(`${x.dataset.t}.${x.dataset.i}`));
 }

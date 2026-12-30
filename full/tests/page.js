@@ -21,7 +21,7 @@
     zip.file('_rels/.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
     zip.file('word/document.xml', `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${LINES.map((s) => `<w:p><w:r><w:t xml:space="preserve">${xml(s)}</w:t></w:r></w:p>`).join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000"/></w:sectPr></w:body></w:document>`);
     const data = await zip.generateAsync({ type: 'uint8array' });
-    await openPack('made-up.docx', data, false);
+    await openPack('made-up.docx', data, 'replace', false);
     document.querySelector('[data-mode=both]').click(); setHiding(false); goTo(0); follow(); await wait(200);
     same('themes of the file', PACK.themes.map((t) => t[0]), ['Кухонная. (Туве Чайникова)', 'Погодная. (Снусмумрик)']);
     const card = () => text.querySelector('.q.cur') || text;
@@ -30,6 +30,8 @@
     same('for the emulator: without stress marks', fight().THEMES[0].questions[0], { text: 'В ЭТОМ ПРЕДМЕТЕ кипятят воду.', answer: 'чайник' });
     same('for the emulator: without the note to the host', fight().THEMES[0].questions[1].text, 'ЕЮ едят суп.');
     goTo(4); await wait(100); same('an abbreviation keeps its full stop', card().querySelector('.ans b').textContent, 'духовка и т. д.');
+    same('buttons for the themes the file lacks', document.querySelectorAll('.tabs .need').length, app_('F().themes') - 2);
+    goTo(10); await wait(100); same('the file has run out', Boolean(text.querySelector('.lack')), true);
     // Hidden answers: going through the questions opens nothing, neither in the text nor in the document.
     goTo(0); setHiding(true); await wait(500);
     same('hidden', seen(card().querySelector('.ans b')), false);

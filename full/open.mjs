@@ -196,36 +196,74 @@ async function openDocx(name, data) {
 
 // The pack that was open stays; the line with its name tells what is wrong until another file is opened.
 const fail = (why) => { PACK = { ...PACK, name: why }; show(); };
-// The opened file is kept in this browser, so that it is still here after a reload.
+// The opened files are kept in this browser, so that they are still here after a reload.
 const kept = (mode, act) => new Promise((done, fail_) => {
   const ask = indexedDB.open('kirjuri-pack', 1);
   ask.onupgradeneeded = () => ask.result.createObjectStore('file');
   ask.onerror = () => fail_(ask.error);
   ask.onsuccess = () => { const db = ask.result, tx = db.transaction('file', mode), r = act(tx.objectStore('file')); tx.oncomplete = () => { db.close(); done(r.result); }; tx.onerror = tx.onabort = () => { db.close(); fail_(tx.error); }; };
 });
-const keep = (name, data) => kept('readwrite', (s) => s.put({ name, data }, 'last')).catch((e) => fail(`Открыт, но не сохранится: ${e?.name || e}`));
+const keep = () => kept('readwrite', (s) => s.put({ files: parts.map(({ name, data }) => ({ name, data })) }, 'last')).catch((e) => fail(`Открыт, но не сохранится: ${e?.name || e}`));
 const forgetFile = () => kept('readwrite', (s) => s.delete('last')).catch(() => {});
-async function open(name, data, save = true) {
+// A fight may outlast its file, then one more is added. Every file keeps its own document; their themes go one after another.
+let parts = [];  // { name, data, original, pack, from } where from is the place of its first theme
+const joined = () => {
+  let on = null;
+  const put = (p) => { if (on === p) return; on = p; box.replaceChildren(p.original.pages); p.original.layout(); p.original.shown(); p.original.forget(); };
+  return {
+    place(t, i) { const p = t === null ? null : parts.findLast((x) => t >= x.from); if (p) put(p); (p || on)?.original.place(p ? t - p.from : -1, i); },
+    layout() { on?.original.layout(); },
+    cover(t, i, hide) { const p = t === null ? null : parts.findLast((x) => t >= x.from); if (p && p === on) p.original.cover(t - p.from, i, hide, (a, b) => opened.has(`${a + p.from}.${b}`)); },
+    zoom(by) { on?.original.zoom(by); },
+    forget() { for (const p of parts) p.original.forget(); },
+    close() { for (const p of parts) p.original.close(); parts = []; },
+    again() { const p = on || parts[0]; on = null; if (p) put(p); },  // another file was drawn in its place meanwhile
+  };
+};
+const together = () => ({ name: parts[0].name, themes: parts.flatMap((p) => p.pack.themes), files: parts.map(({ name, from }) => ({ name, from })) });
+const playing = () => { try { return inApp("F().status !== 'done' && Boolean(F().started || F().answers.some((a) => !isOpen(a)))"); } catch { return false; } };
+// how: 'ask' in the middle of a fight, 'replace', or 'add'
+async function open(name, data, how = 'ask', save = true) {
   data = new Uint8Array(data).slice();  // a file dropped on the fight comes from another window, the viewers want their own kind of data
   const copy = data.slice();  // the viewer takes the first one for itself
   let next;
-  try { next = /\.pdf$/i.test(name) ? await openPdf(name, data) : /\.docx$/i.test(name) ? await openDocx(name, data) : null; } catch (e) { console.error(e); if (original) box.replaceChildren(original.pages); fail(`Не открылся: ${name}`); return; }
+  try { next = /\.pdf$/i.test(name) ? await openPdf(name, data) : /\.docx$/i.test(name) ? await openDocx(name, data) : null; } catch (e) { console.error(e); original?.again(); fail(`Не открылся: ${name}`); return; }
   if (!next) { fail(/\.doc$/i.test(name) ? 'Старый .doc: сохраните как DOCX или PDF' : 'Нужен PDF или DOCX'); return; }
-  original?.close();
-  original = next.original;
-  PACK = next.pack;
-  box.replaceChildren(original.pages);
+  if (how === 'ask') {
+    how = parts.length && playing() ? await asked(name, next.pack.themes.length) : 'replace';
+    if (!how) { next.original.close(); original?.again(); show(); return; }
+  }
+  if (how === 'replace' || !parts.length) { original?.close(); parts = []; }
+  const first = !parts.length;
+  parts.push({ name, data: copy, original: next.original, pack: next.pack, from: parts.reduce((n, p) => n + p.pack.themes.length, 0) });
+  if (first) original = joined();
+  PACK = together();
   if (save) fold(false);  // a file that was just opened has to be seen
-  start();
+  globalThis.packLines = next.lines;
+  if (first) { original.again(); start(); } else { packOf = PACK; drawn = ''; original.again(); share_(); drawWas(); }
   original.layout();
-  original.shown();
-  original.forget();
   show();
-  if (save) await keep(name, copy);
+  if (save) await keep();
 }
+// In the middle of a fight nothing that was played may be lost by a wrong move.
+let answer = null;
+function asked(name, count) {
+  answer?.(null);
+  fold(false);
+  const need = Math.max(0, inApp('F().themes') - played.length), el = $('#ask');
+  el.querySelector('b').textContent = 'Бой уже идёт';
+  el.querySelector('.file-name').textContent = `${name}, тем: ${count}`;
+  el.querySelector('[data-how=add] span').textContent = need ? `Сыгранное останется, недостающие темы (${need}) возьмутся из нового файла` : 'Сыгранное останется, новые темы встанут после нынешних';
+  el.hidden = false;
+  el.querySelector('[data-how=add]').focus();
+  return new Promise((done) => { answer = (how) => { answer = null; el.hidden = true; done(how); }; });
+}
+$('#ask').addEventListener('click', (e) => { const b = e.target.closest('[data-how]'); if (b) answer?.(b.dataset.how || null); });
+$('#ask').addEventListener('keydown', (e) => { if (e.key === 'Escape') answer?.(null); });
 function start() { played.length = 0; try { share_(); } catch { /* the fight is still loading */ } drawn = ''; was = null; drawWas(); show(); }
 async function closeFile() { original?.close(); original = null; PACK = { name: '', themes: [] }; start(); await forgetFile(); }
 $('#open').onclick = () => $('#file').click();
+$('#pane').addEventListener('click', (e) => { if (e.target.closest('[data-need]')) $('#file').click(); });
 $('#file').onchange = async (e) => { const f = e.target.files[0]; if (f) await open(f.name, await f.arrayBuffer()); e.target.value = ''; };
 // A file can be dropped anywhere in the window, on the fight too: its frame gets the same listeners. The outline is on the left.
 let calm = 0;
@@ -242,5 +280,5 @@ $('#invite [data-open]').onclick = () => $('#file').click();
 Object.assign(globalThis, { openPack: open });
 $('#close').onclick = closeFile;
 const last = await kept('readonly', (s) => s.get('last')).catch(() => null);
-if (last) await open(last.name, last.data, false);
+for (const [k, f] of (last?.files || (last ? [last] : [])).entries()) await open(f.name, f.data, k ? 'add' : 'replace', false);
 if (!original) start();

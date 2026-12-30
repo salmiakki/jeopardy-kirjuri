@@ -10,7 +10,7 @@ The page for a host who reads from the same laptop: the themes of the pack on th
 
 `app.js` has to stay an ordinary script, not a module: the left side reads its names directly.
 
-- reads `F()`, `target()`, `zeroOn()`, `firstHalf()`, `zero.q`, `app.base.state` and `emulated()`;
+- reads `F()`, `target()`, `isOpen()`, `zeroOn()`, `firstHalf()`, `zero.q`, `app.base.state` and `emulated()`;
 - calls `render()` and `ACTIONS.goto({ q })`;
 - writes `THEMES`: for each theme of the fight `{ short, full, questions: [{ text, answer }, …] }` or `null`. Without `questions` the emulator reads its own.
 
