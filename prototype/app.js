@@ -868,7 +868,9 @@ function noticeMove(f) {
 
 // Offered from the end of the question to the next START.
 const scoreHint = (f) => (scoreDue(f) ? `<button class="hint-score ${isPushed('score') ? 'pushed' : ''}" data-act="score">${icon('bell')}${f.q < size(f) ? 'Напомнить счёт' : 'Прочитать финальный счёт'}</button>` : '');
-const themeName = (q) => `Тема ${Math.floor(q / 5) + 1}`;
+// THEMES: the names from the pack, { short, full } per theme of the fight; without a pack a theme has only its number.
+const themeTitle = (t, key = 'short') => { const x = globalThis.THEMES?.[t]; return x ? `${t + 1}. ${x[key]}` : `Тема ${t + 1}`; };
+const themeName = (q) => themeTitle(Math.floor(q / 5));
 function floorHtml(f) {
   const bar = (cls, style, where, title, note, tools = '') => `<section class="floor ${cls}" ${style} aria-live="assertive">
     ${where}<div class="what"><b class="who">${title}</b><span class="note">${note}</span></div>${cls === 'p' ? latesHtml(target(f)) : ''}${where && barButton(f)}${tools}</section>`;
@@ -879,7 +881,7 @@ function floorHtml(f) {
   const a = target(f), big = a && (a.id === f.fresh || a.id === picked), state = app.base.state, over = f.q >= size(f);
   // The two arrows are never chosen by themselves: either the whole place is, or a big button.
   const arrow = (key, by, title, off) => `<button class="${isPushed(key) ? 'pushed' : ''}" tabindex="-1" data-act="step" data-by="${by}" ${off ? 'disabled' : ''} title="${title}" aria-label="${title.split(' (')[0]}">${icon(key)}</button>`;
-  const where = (q) => `<div class="theme"><i class="num"><i>${themeName(q)}</i></i></div>
+  const where = (q) => `<div class="theme" title="${esc(themeTitle(Math.floor(q / 5), 'full'))}"><i class="num"><i>${esc(themeName(q))}</i></i></div>
     <div class="where ${mode(f)} ${onQuestion || mode(f) === 'idle' && isChosen('next', f) ? 'picking' : ''}" data-shown="${q}">${arrow('prev', -1, 'Предыдущий вопрос (Shift + ←)', !q)}
     <span><b><i class="num"><i>${VALUES[q % 5]}</i></i></b><em class="tape" style="--at:${q % 5}" aria-hidden="true"><i></i>${VALUES.map((v, i) => `<u class="${i === q % 5 ? 'now' : ''}" data-act="goto" data-q="${q - q % 5 + i}">${v}</u>`).join('')}</em></span>${arrow('next', 1, 'Следующий вопрос (Shift + →)')}</div>`;
   if (big) return bar('p', seatStyle(a.seat), where(a.q), `<i class="who-no">P${a.seat + 1}</i><span class="who-name">${esc(f.seats[a.seat])}</span>`, noteFor(f, a)) + answersHtml(f);
@@ -929,7 +931,7 @@ function boardHtml(f) {
   for (let from = 0; from < f.themes; from += PER_ROW) {
     const themes = [...Array(Math.min(PER_ROW, f.themes - from)).keys()].map((i) => from + i);
     const now = (t) => (f.q < size(f) && Math.floor(f.q / 5) === t ? 'now' : '');
-    const head = `<tr><th></th>${themes.map((t) => `<th class="theme ${now(t)}" colspan="6"><button data-act="goto" data-q="${t * 5}" ${locked} title="Перейти к этой теме">Тема ${t + 1}</button></th>`).join('')}<th></th></tr>
+    const head = `<tr><th></th>${themes.map((t) => `<th class="theme ${now(t)}" colspan="6"><button data-act="goto" data-q="${t * 5}" ${locked} title="${esc(themeTitle(t, 'full'))}. Перейти к этой теме">${esc(themeTitle(t))}</button></th>`).join('')}<th></th></tr>
       <tr class="vals"><th></th>${themes.map((t) => VALUES.map((v, i) => { const q = t * 5 + i; return `<th class="${i ? '' : 'first'} ${q === f.q ? 'cur' : ''} ${f.cut.includes(q) ? 'cut' : ''}">
         <button data-act="goto" data-q="${q}" ${locked} title="Сделать текущим: тема ${t + 1}, ${v}">${v}</button></th>`; }).join('') + `<th class="part">Σ<sub>${t + 1}</sub></th>`).join('')}<th class="total">Всего</th></tr>`;
     const rows = f.seats.map((name, seat) => {

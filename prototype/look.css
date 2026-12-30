@@ -428,3 +428,7 @@ dialog ul { margin: 0; padding-left: 20px; } dialog .row { display: flex; flex-w
 @media (prefers-reduced-motion: reduce) { .zero #clock, .said, .said .then { animation: none; } }
 /* A long name goes to a second line before it is cut: the room for those who pressed later is always kept beside it. */
 .floor.p .who-name { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.08; }
+/* The name of the theme never widens anything: a long one is cut, the whole of it is in the hint */
+.floor:has(.where) > .theme { grid-column-end: 2 !important; }
+.floor > .theme .num { display: block; } .floor > .theme .num i { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.protocol .theme button { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
